@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="preview_bg">#FFF7F2FA</color>
-    <color name="preview_accent">#FF6750A4</color>
-    <color name="preview_text">#FF1D1B20</color>
-    <color name="preview_text_secondary">#FF49454F</color>
-    <color name="launcher_bg">#FF6750A4</color>
+    <color name="preview_bg">#FFF6F2FB</color>
+    <color name="preview_accent">#FF4F46B8</color>
+    <color name="preview_text">#FF1C1B20</color>
+    <color name="preview_text_secondary">#FF5E5A66</color>
+    <color name="preview_card">#FFFFFFFF</color>
+    <color name="launcher_bg">#FF4F46B8</color>
+    <color name="brand">#FF4F46B8</color>
 </resources>

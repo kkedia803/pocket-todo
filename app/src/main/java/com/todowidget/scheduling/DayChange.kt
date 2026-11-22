@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.todowidget.data.TaskRepository
+import com.todowidget.notify.ReminderScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,6 +53,8 @@ class DayChangeReceiver : BroadcastReceiver() {
         val pending = goAsync()
         scope.launch {
             try {
+                // Post reminders missed while the phone was off / the app was killed, then redraw.
+                ReminderScheduler.catchUp(context)
                 TaskRepository.get(context).rolloverAndRefresh()
             } finally {
                 DayChangeScheduler.schedule(context)

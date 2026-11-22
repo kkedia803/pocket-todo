@@ -3,25 +3,36 @@
 A home-screen todo widget for Android 8.0 and newer, built with Jetpack Glance. It's tuned for
 the OnePlus Nord CE 3 Lite (OxygenOS 13/14) and works on any Android phone.
 
-See **[docs/APPROACH.md](docs/APPROACH.md)** for the feature research, behaviour spec and architecture.
+See **[docs/APPROACH.md](docs/APPROACH.md)** for the feature research, behaviour spec, architecture and roadmap.
 
 ## Features
 
-**Widget**
-- ☐ **Tap the checkbox** to complete a task. Completed tasks stay visible (struck through) until midnight; tap again to undo.
-- **+** opens a quick-add sheet with When (Today / Tomorrow / pick date / Someday), Priority, Repeat and **Add another**.
-- **⏭** defers a task to tomorrow in one tap (on widgets about 3 cells wide or more).
-- **Tap a task** to edit it, complete it, defer it (Tomorrow / +1 week / pick a date), move it to **Someday** (inactive), or delete it.
-- **Tap the title** to switch lists: **Today → Upcoming → Someday**. Each widget remembers its own list, so you can place two widgets showing different lists.
-- Header shows the date and progress, e.g. `Sun, 22 Nov · 3/7 done`.
-- Priority colour bar (red/orange/blue). Sorted by priority, then most overdue.
-- **Automatic rollover**: unfinished tasks move to the next day and show `↻ 3d late`. Deferred tasks show `deferred 2×`.
-- Recurring tasks: daily, weekdays, weekly, monthly. Completing one creates the next occurrence.
-- Resizable from 2×2 (compact) to full screen (detailed). Material You colours, dark mode, preview in the widget picker.
+**Widget** (resize it: 4×1 "Next up", 2×2 compact, 4×3+ full)
+- **Tap the ring** to complete a task. The ring's colour and thickness show priority (red = high, amber = medium, blue = low).
+  Finished tasks fold into **Completed · n**; tap that to expand, and tap a ticked ring to undo.
+- **Tabs**: Today / Upcoming (grouped by day) / Someday. Each widget remembers its own tab.
+- Header: big date, weekday, **progress ring** and "3 of 7 done".
+- **Due soon** (amber) and **Overdue** (red) chips on timed tasks. "Carried over 2 days" and "Deferred 3×" show what keeps slipping.
+- **»** moves a task to tomorrow in one tap. **+** opens quick add.
+- Unfinished tasks **roll over** to the next day automatically.
 
-**App** (open from the launcher or the ↗ icon on the widget)
-- Tabs: Today / Upcoming / Someday / Done, plus "Clear completed"
-- 🏠 button pins the widget to your home screen
+**Quick add**: type naturally, for example `Pay bill tomorrow 6pm !high`, and an "Understood:" row shows what was picked up.
+Supported words: `today`, `tonight`, `tomorrow`/`tmrw`, weekday names, `next week`, `someday`, times like `6pm`, `18:30` or `at 9`,
+priority `!high` `!med` `!low` (or `!!!` `!!` `!`), repeats `daily`, `weekdays`, `weekly`, `monthly`, `every week`.
+
+**Task sheet**: tap a task for big Done / Tomorrow / Pick date / Someday buttons, plus due time, reminder, priority, repeat and notes.
+
+**Notifications**
+| When | What | Buttons |
+|---|---|---|
+| *N* min before the due time (default 30, per task) | "Due soon · Due at 6:00 PM · in 30 min" | Mark done · Snooze 15 min · Tomorrow |
+| At the due time, if still open | "Still not done · Was due at 6:00 PM" | Mark done · Snooze 1 h · Tomorrow |
+| Morning plan (8:00, adjustable) | "7 tasks today · 2 carried over" + the first timed task | Plan my day |
+| Evening check-in (20:00, adjustable) | "3 tasks still open" | Review · Move all to tomorrow |
+
+Change these in the app with ⚙ → Notifications.
+
+**App**: the same look as the widget, with tabs for Today / Upcoming / Someday / Done, a 🏠 button to pin the widget, and ⚙ for notification settings.
 
 ## Build & install
 
@@ -45,17 +56,23 @@ open the app and tap 🏠.
 
 ## OnePlus / OxygenOS tip (recommended)
 OxygenOS is aggressive about background apps. The widget is built to stay correct anyway: it
-rolls tasks over every time it draws. For the midnight refresh to happen exactly on time:
+rolls tasks over every time it draws. For reminders and the midnight refresh to arrive on time:
 
-**Settings → Apps → Todo → Battery → Allow background activity: on** (on some versions: *Battery usage → Unrestricted*).
+1. Allow notifications when the app asks (Android 13+).
+2. **Settings → Apps → Todo → Battery → Allow background activity: on** (on some versions:
+   *Battery usage → Unrestricted*). There's a shortcut to this in ⚙ in the app.
+
+Reminders that were missed while the phone was off are delivered after it starts up, as long as
+they're less than 6 hours old.
 
 ## Project layout
 ```
 app/src/main/java/com/todowidget/
-├── data/        Task entity, Room DAO/DB, TaskLists (sorting/labels), TaskRepository (rules)
-├── widget/      TodoWidget (Glance UI), WidgetActions (toggle/defer/switch list), receiver
+├── data/        Task entity, Room DAO/DB (+ migration), TaskLists, QuickParse, TaskRepository (rules)
+├── widget/      TodoWidget (Glance UI: full / compact / next-up), WidgetActions, receiver
+├── notify/      ReminderPlanner (pure), ReminderScheduler (one "next alarm"), Notifier + actions, settings
 ├── scheduling/  Midnight alarm + boot/time-change receiver
-└── ui/          TaskEditorActivity (add/edit sheet), MainActivity, theme
+└── ui/          TaskEditorActivity (quick add + task sheet), MainActivity (+ settings), theme
 ```
 
 Run the unit tests with `./gradlew testDebugUnitTest`.

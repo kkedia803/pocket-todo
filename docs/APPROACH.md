@@ -107,10 +107,48 @@ DayChangeReceiver ← midnight alarm, BOOT_COMPLETED, TIME_SET, TIMEZONE_CHANGED
 | `ui/TaskEditorActivity.kt` | Dialog for quick add / edit / defer / inactive / delete |
 | `ui/MainActivity.kt` | Full list (Today, Upcoming, Someday, Done) + "Add widget to home screen" |
 
-## 4. Roadmap (v2 ideas)
+## 4. v2: redesign + notifications
 
-1. Per-task reminders (needs the `POST_NOTIFICATIONS` + `SCHEDULE_EXACT_ALARM` permissions)
-2. Natural-language quick add (`tomorrow`, `!high`, `every monday`)
-3. Subtasks
-4. Backup/export to JSON, then sync
-5. Streak stats for recurring tasks
+### Design
+The visual design was made as a canvas: https://claude.ai/artifact/3y5ygtQitutKLqr1QjDq93
+(private to the owner until shared). Key decisions:
+
+* **Priority lives in the checkbox ring** (colour + stroke weight), not a separate bar. One less
+  element per row, and it can be read without relying on colour alone.
+* **Tabs instead of tap-the-title**, so you can see that the other lists exist.
+* **Big date + progress ring** header, so the widget also works as a glance at "how's today going".
+* **Due soon / Overdue chips**. Text is static (no "in 35 min" countdown), because widgets only
+  redraw on events and a countdown would go stale.
+* **Completed tasks collapse** into one row, so finished work doesn't push open tasks off screen.
+* **Three sizes**: 4×1 shows only the most urgent task, 2×2 a compact list, 4×3+ everything.
+
+### Notifications
+* New task fields: `dueMinutes` (time of day), `reminderMinutes` (offset), `snoozeUntil`. Room
+  migration 1→2 adds the columns, so existing tasks are kept.
+* `ReminderPlanner` is pure Kotlin (unit-tested). It turns tasks + settings into events:
+  REMINDER (offset before due), DUE (at due time, i.e. "still not done"), SNOOZE, MORNING, EVENING.
+* `ReminderScheduler` keeps **exactly one alarm** pending, for the earliest next event. When it
+  fires, it posts everything due since the last check, then plans the next one. If an alarm was
+  late, only the newest event per task is shown (no "due in 30 min" for something already
+  overdue). Events older than 6 h are dropped.
+* Exact alarms come from `USE_EXACT_ALARM` (granted automatically on Android 13+, which is the
+  Nord CE 3 Lite). It falls back to inexact alarms otherwise.
+* Notification buttons go to `NotificationActionReceiver` → repository → widget redraws and the
+  next alarm is re-planned.
+
+## 5. Roadmap: what else is worth adding
+
+Ranked by value for a daily todo widget:
+
+1. **Home-screen widget for a single list or tag** (Work / Home), with tags or projects on tasks.
+2. **Subtasks / checklist** inside a task, with progress "2/5" shown on the row.
+3. **Backup & restore** (export JSON to Drive/Files) so a phone reset doesn't lose tasks. Later,
+   sync between devices.
+4. **Stats**: completion streaks, "most deferred" list, weekly review screen ("you finished 23,
+   deferred 6").
+5. **Location reminders** ("when I reach office").
+6. **Voice quick add** from the widget mic button (Android speech recognizer → QuickParse).
+7. **Quick Settings tile + app shortcut** ("New task" from long-pressing the app icon).
+8. **Focus timer (Pomodoro)** started from a task.
+9. **Smart reschedule**: suggest spreading overdue tasks over the next days instead of piling them onto today.
+10. **Wear OS tile / complication** for the next task.

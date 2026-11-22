@@ -36,9 +36,19 @@ class TaskListsTest {
 
     @Test fun metaDescribesTask() {
         val t = Task(title = "x", date = d + 1, rolloverCount = 0, deferCount = 2, recurrence = Recurrence.DAILY)
-        assertEquals("Tomorrow · deferred 2× · ⟳ Daily", TaskLists.meta(t, today))
-        val late = Task(title = "y", date = d, rolloverCount = 2)
-        assertEquals("↻ 2d late", TaskLists.meta(late, today))
+        assertEquals("Tomorrow · Deferred 2× · Daily", TaskLists.meta(t, today))
+        val late = Task(title = "y", date = d, rolloverCount = 2, dueMinutes = 18 * 60)
+        assertEquals("6:00 PM · Carried over 2 days", TaskLists.meta(late, today))
+        assertEquals("Carried over 2 days", TaskLists.meta(late, today, skipTime = true))
+    }
+
+    @Test fun dueTimeSortsWithinSamePriority() {
+        val tasks = listOf(
+            Task(id = 1, title = "untimed", date = d, createdAt = 1),
+            Task(id = 2, title = "evening", date = d, dueMinutes = 18 * 60, createdAt = 2),
+            Task(id = 3, title = "morning", date = d, dueMinutes = 9 * 60, createdAt = 3),
+        )
+        assertEquals(listOf(3L, 2L, 1L), TaskLists.today(tasks, today).map { it.id })
     }
 
     @Test fun filterCycles() {

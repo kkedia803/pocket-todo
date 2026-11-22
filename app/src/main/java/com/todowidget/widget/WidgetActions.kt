@@ -18,7 +18,7 @@ class ToggleTaskAction : ActionCallback {
     }
 }
 
-/** "⏭" button on a row: push the task to tomorrow. */
+/** "»" button on a row: push the task to tomorrow. */
 class DeferTomorrowAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val id = parameters[TaskIdKey] ?: return
@@ -26,13 +26,32 @@ class DeferTomorrowAction : ActionCallback {
     }
 }
 
-/** Header tap: Today → Upcoming → Someday → Today, stored separately for each widget. */
+/** Compact widget title tap: Today → Upcoming → Someday → Today, stored per widget. */
 class CycleFilterAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         updateAppWidgetState(context, glanceId) { prefs ->
             val current = TaskFilter.entries.getOrElse(prefs[FilterKey] ?: 0) { TaskFilter.TODAY }
             prefs[FilterKey] = current.next().ordinal
         }
+        TodoWidget().update(context, glanceId)
+    }
+}
+
+val FilterParamKey = ActionParameters.Key<Int>("filter")
+
+/** Tab tap: show a specific list. */
+class SetFilterAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val f = parameters[FilterParamKey] ?: return
+        updateAppWidgetState(context, glanceId) { it[FilterKey] = f }
+        TodoWidget().update(context, glanceId)
+    }
+}
+
+/** "Completed · n" row: expand / collapse today's finished tasks. */
+class ToggleShowDoneAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        updateAppWidgetState(context, glanceId) { it[ShowDoneKey] = !(it[ShowDoneKey] ?: false) }
         TodoWidget().update(context, glanceId)
     }
 }

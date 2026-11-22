@@ -1,0 +1,31 @@
+package com.todowidget.notify
+
+import android.content.Context
+
+object NotifySettings {
+    private const val PREFS = "notify_settings"
+
+    fun load(context: Context): NotifyPrefs {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val d = NotifyPrefs()
+        return NotifyPrefs(
+            remindersEnabled = p.getBoolean("reminders", d.remindersEnabled),
+            morningEnabled = p.getBoolean("morning", d.morningEnabled),
+            morningMinutes = p.getInt("morning_min", d.morningMinutes),
+            eveningEnabled = p.getBoolean("evening", d.eveningEnabled),
+            eveningMinutes = p.getInt("evening_min", d.eveningMinutes),
+            defaultReminderMinutes = p.getInt("default_reminder", d.defaultReminderMinutes ?: -1).takeIf { it >= 0 },
+        )
+    }
+
+    fun save(context: Context, prefs: NotifyPrefs) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("reminders", prefs.remindersEnabled)
+            .putBoolean("morning", prefs.morningEnabled)
+            .putInt("morning_min", prefs.morningMinutes)
+            .putBoolean("evening", prefs.eveningEnabled)
+            .putInt("evening_min", prefs.eveningMinutes)
+            .putInt("default_reminder", prefs.defaultReminderMinutes ?: -1)
+            .apply()
+    }
+}

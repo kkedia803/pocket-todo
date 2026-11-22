@@ -4,6 +4,8 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 
 enum class TaskStatus { ACTIVE, DONE, INACTIVE }
 
@@ -57,7 +59,34 @@ data class Task(
     val completedOn: Long? = null,
     /** For a completed recurring task: id of the next occurrence it spawned (removed on un-complete). */
     val spawnedId: Long? = null,
+    /** Optional due time as minutes after midnight (e.g. 18:30 = 1110). Only meaningful with [date]. */
+    val dueMinutes: Int? = null,
+    /** Remind this many minutes before [dueMinutes]; null = no early reminder (still nudged when due). */
+    val reminderMinutes: Int? = null,
+    /** Epoch millis of a snoozed reminder, if any. */
+    val snoozeUntil: Long? = null,
 ) {
     val isDone get() = status == TaskStatus.DONE
     val localDate: LocalDate? get() = date?.let(LocalDate::ofEpochDay)
+    val dueTime: LocalTime? get() = dueMinutes?.let { LocalTime.of(it / 60, it % 60) }
+
+    /** Due moment as epoch millis, or null without a date and time. */
+    fun dueAtMillis(zone: ZoneId = ZoneId.systemDefault()): Long? {
+        val d = localDate ?: return null
+        val t = dueTime ?: return null
+        return d.atTime(t).atZone(zone).toInstant().toEpochMilli()
+    }
+}
+
+object Reminders {
+    /** Choices offered in the UI: null = none, 0 = at due time. */
+    val options: List<Int?> = listOf(null, 0, 10, 30, 60, 120)
+
+    fun label(minutes: Int?): String = when (minutes) {
+        null -> "No reminder"
+        0 -> "At due time"
+        in 1..59 -> "$minutes min before"
+        60 -> "1 hour before"
+        else -> if (minutes % 60 == 0) "${minutes / 60} hours before" else "$minutes min before"
+    }
 }
