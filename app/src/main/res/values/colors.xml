@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="preview_bg">#FFF7F2FA</color>
+    <color name="preview_accent">#FF6750A4</color>
+    <color name="preview_text">#FF1D1B20</color>
+    <color name="preview_text_secondary">#FF49454F</color>
+    <color name="launcher_bg">#FF6750A4</color>
+</resources>

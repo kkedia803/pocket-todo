@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Todo</string>
+    <string name="widget_name">Todo – Today</string>
+    <string name="widget_description">Tick off, add, defer and park tasks right from your home screen. Unfinished tasks roll over to the next day.</string>
+    <string name="loading">Loading…</string>
+</resources>
