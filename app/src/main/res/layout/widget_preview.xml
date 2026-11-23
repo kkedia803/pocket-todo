@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg"
+    android:background="@drawable/wg_bg_frosted"
     android:orientation="vertical"
     android:padding="14dp"
     tools:ignore="HardcodedText">
@@ -13,13 +13,14 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:baselineAligned="false">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="22"
-            android:textColor="@color/preview_accent"
+            android:textColor="@color/w_accent"
             android:textSize="34sp"
             android:textStyle="bold" />
 
@@ -34,14 +35,14 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Sunday"
-                android:textColor="@color/preview_text"
+                android:textColor="@color/w_glass_on"
                 android:textSize="15sp" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="3 of 7 done"
-                android:textColor="@color/preview_text_secondary"
+                android:textColor="@color/w_glass_on_variant"
                 android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
@@ -51,14 +52,14 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:text="Today   ·   Upcoming   ·   Someday"
-        android:textColor="@color/preview_text_secondary"
+        android:textColor="@color/w_glass_on_variant"
         android:textSize="13sp" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:background="@drawable/widget_card"
+        android:background="@drawable/wg_card"
         android:orientation="vertical"
         android:padding="10dp">
 
@@ -67,7 +68,7 @@
             android:layout_height="wrap_content"
             android:padding="4dp"
             android:text="◯  Submit quarterly report"
-            android:textColor="@color/preview_text"
+            android:textColor="@color/w_glass_on"
             android:textSize="14sp"
             android:textStyle="bold" />
 
@@ -76,7 +77,7 @@
             android:layout_height="wrap_content"
             android:padding="4dp"
             android:text="◯  Call the bank about card"
-            android:textColor="@color/preview_text"
+            android:textColor="@color/w_glass_on"
             android:textSize="14sp" />
 
         <TextView
@@ -84,7 +85,7 @@
             android:layout_height="wrap_content"
             android:padding="4dp"
             android:text="◯  Buy groceries"
-            android:textColor="@color/preview_text"
+            android:textColor="@color/w_glass_on"
             android:textSize="14sp" />
     </LinearLayout>
 </LinearLayout>

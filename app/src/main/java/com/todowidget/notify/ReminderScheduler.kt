@@ -8,8 +8,7 @@ import android.content.Intent
 import android.os.Build
 import com.todowidget.data.Task
 import com.todowidget.data.TaskRepository
-import com.todowidget.widget.TodoWidget
-import androidx.glance.appwidget.updateAll
+import com.todowidget.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,7 +44,7 @@ object ReminderScheduler {
         setLastCheck(context, now)
         schedule(context, tasks, now)
         // Due-soon / overdue styling in the widget changes at these moments too.
-        TodoWidget().updateAll(context)
+        WidgetUpdater.updateAll(context, fresh = true)
     }
 
     private fun schedule(context: Context, tasks: List<Task>, after: Long) {

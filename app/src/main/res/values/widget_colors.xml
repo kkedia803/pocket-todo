@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="w_glass_on">#FF1C1B20</color>
+    <color name="w_glass_on_variant">#FF48444F</color>
+    <color name="w_glass_fill">#7AFFFFFF</color>
+    <color name="w_frosted_fill">#C7FFFFFF</color>
+    <color name="w_solid_fill">#FFF3EFFA</color>
+    <color name="w_glass_stroke">#A6FFFFFF</color>
+    <color name="w_glass_highlight">#59FFFFFF</color>
+    <color name="w_card_fill">#8CFFFFFF</color>
+    <color name="w_card_stroke">#B3FFFFFF</color>
+    <color name="w_divider">#14000000</color>
+    <color name="w_seg_bg">#59FFFFFF</color>
+    <color name="w_seg_stroke">#8CFFFFFF</color>
+    <color name="w_seg_sel">#F2FFFFFF</color>
+    <color name="w_accent">#FF4F46B8</color>
+    <color name="w_on_accent">#FFFFFFFF</color>
+    <color name="w_ring_track">#B3FFFFFF</color>
+    <color name="w_prio_high">#FFD9480F</color>
+    <color name="w_prio_medium">#FFB7791F</color>
+    <color name="w_prio_low">#FF2F6FDE</color>
+    <color name="w_prio_none">#FF8A8794</color>
+    <color name="w_soon_bg">#99FFC878</color>
+    <color name="w_soon_text">#FF6B3B00</color>
+    <color name="w_warn_text">#FFB3261E</color>
+    <color name="w_overdue_bg">#2EB3261E</color>
+    <color name="w_pager_bg">#66FFFFFF</color>
+</resources>

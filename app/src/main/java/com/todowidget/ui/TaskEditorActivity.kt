@@ -75,6 +75,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -97,6 +99,7 @@ import com.todowidget.data.TaskLists
 import com.todowidget.data.TaskRepository
 import com.todowidget.data.TaskStatus
 import com.todowidget.notify.NotifySettings
+import com.todowidget.ui.theme.Glass
 import com.todowidget.ui.theme.PriorityRing
 import com.todowidget.ui.theme.TodoTheme
 import com.todowidget.ui.theme.priorityColor
@@ -115,16 +118,27 @@ class TaskEditorActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        val blur = enableBlurBehind()
         val taskId = intent.getLongExtra(EXTRA_TASK_ID, -1L).takeIf { it > 0 }
         val defaultSomeday = intent.getBooleanExtra(EXTRA_DEFAULT_SOMEDAY, false)
         setContent {
             TodoTheme {
-                Scrim(onDismiss = ::finish) {
+                Scrim(blur = blur, onDismiss = ::finish) {
                     if (taskId == null) QuickAddSheet(defaultSomeday, close = ::finish)
                     else TaskSheet(taskId, close = ::finish)
                 }
             }
         }
+    }
+
+    /** Blurs whatever is behind this window (the home screen). Returns false where unsupported. */
+    private fun enableBlurBehind(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+        val wm = getSystemService(android.view.WindowManager::class.java)
+        if (wm?.isCrossWindowBlurEnabled != true) return false
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+        window.attributes = window.attributes.also { it.blurBehindRadius = (40 * resources.displayMetrics.density).toInt() }
+        return true
     }
 
     companion object {
@@ -199,7 +213,7 @@ private fun QuickAddSheet(defaultSomeday: Boolean, close: () -> Unit) {
     }
 
     Sheet {
-        Text("New task", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text("New task", fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
         if (addedCount > 0) {
             Text("Added $addedCount", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
@@ -209,9 +223,9 @@ private fun QuickAddSheet(defaultSomeday: Boolean, close: () -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(18.dp))
+                .background(Glass.fill(strong = true))
+                .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(18.dp))
                 .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -280,11 +294,11 @@ private fun QuickAddSheet(defaultSomeday: Boolean, close: () -> Unit) {
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (effDate != null) RepeatButton(effRecurrence) { recurrenceOverride = it }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { save(keepOpen = true) }, enabled = text.isNotBlank()) { Text("Add another") }
-            Spacer(Modifier.width(4.dp))
-            Button(onClick = { save(keepOpen = false) }, enabled = text.isNotBlank(), shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.height(48.dp)) { Text("Add", fontWeight = FontWeight.SemiBold) }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillButton("Add another", primary = false, enabled = text.isNotBlank(), modifier = Modifier.weight(1f)) { save(keepOpen = true) }
+            PillButton("Add", primary = true, enabled = text.isNotBlank(), modifier = Modifier.weight(1f)) { save(keepOpen = false) }
         }
     }
 
@@ -381,7 +395,7 @@ private fun TaskSheet(taskId: Long, close: () -> Unit) {
 
         Spacer(Modifier.height(14.dp))
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Glass.fill()).border(1.dp, Glass.border(), RoundedCornerShape(20.dp))
         ) {
             val timed = t.status != TaskStatus.INACTIVE
             DetailRow("◷", "Due time", dueMinutes?.let { TaskLists.timeLabel(it, use24h) } ?: "Add time", enabled = timed,
@@ -434,8 +448,7 @@ private fun TaskSheet(taskId: Long, close: () -> Unit) {
                 Text(if (confirmDelete) "Tap again to delete" else "Delete", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.weight(1f))
-            Button(onClick = { saveDetails() }, enabled = title.isNotBlank(), shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.height(48.dp)) { Text("Save", fontWeight = FontWeight.SemiBold) }
+            PillButton("Save", primary = true, enabled = title.isNotBlank(), modifier = Modifier.width(140.dp)) { saveDetails() }
         }
     }
 
@@ -453,32 +466,70 @@ private fun TaskSheet(taskId: Long, close: () -> Unit) {
 
 // ============================================================================= building blocks
 
+private val LocalBlur = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 @Composable
-private fun Scrim(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+private fun Scrim(blur: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.45f))
+            .background(Color.Black.copy(alpha = if (blur) 0.12f else 0.45f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
         contentAlignment = Alignment.BottomCenter,
-    ) { content() }
+    ) { androidx.compose.runtime.CompositionLocalProvider(LocalBlur provides blur) { content() } }
 }
 
 @Composable
 private fun Sheet(content: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    val shape = RoundedCornerShape(32.dp)
+    // Glass when the backdrop is blurred; nearly opaque otherwise so text stays readable.
+    val alpha = if (LocalBlur.current) 0.72f else 0.96f
+    val fill = if (dark) Color(0xFF1C1A22).copy(alpha = alpha) else Color(0xFFFAF8FF).copy(alpha = alpha)
     Surface(
-        modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(8.dp),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(8.dp)
+            .border(1.dp, Glass.border(), shape),
+        shape = shape,
+        color = fill,
+        shadowElevation = 12.dp,
     ) {
         Column(Modifier.heightIn(max = 760.dp).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 16.dp)) {
             Box(
-                Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(4.dp)
-                    .clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outlineVariant)
+                Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(5.dp)
+                    .clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f))
             )
             Spacer(Modifier.height(14.dp))
             content()
         }
+    }
+}
+
+@Composable
+private fun PillButton(label: String, primary: Boolean, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    val p = MaterialTheme.colorScheme.primary
+    Box(
+        modifier
+            .height(52.dp)
+            .then(if (primary && enabled) Modifier.shadow(10.dp, shape, ambientColor = p, spotColor = p) else Modifier)
+            .clip(shape)
+            .then(
+                if (primary) Modifier.background(if (enabled) p else p.copy(alpha = 0.35f))
+                else Modifier.background(Glass.fill()).border(1.dp, Glass.border(), shape)
+            )
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = when {
+                primary -> MaterialTheme.colorScheme.onPrimary
+                enabled -> p
+                else -> p.copy(alpha = 0.4f)
+            },
+        )
     }
 }
 
@@ -512,22 +563,22 @@ private fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
             .height(40.dp)
             .clip(shape)
             .then(
-                if (selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer)
-                else Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                if (selected) Modifier.background(MaterialTheme.colorScheme.primary)
+                else Modifier.background(Glass.fill()).border(1.dp, Glass.border(), shape)
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (selected) {
-            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimary)
             Spacer(Modifier.width(6.dp))
         }
         Text(
             label,
             fontSize = 14.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
         )
     }
 }
@@ -548,8 +599,8 @@ private fun RowScope.Tile(
             .weight(1f)
             .height(60.dp)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .background(Glass.fill())
+            .border(1.dp, Glass.border(), shape)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(start = 14.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -641,19 +692,19 @@ private fun DetailRow(
 }
 
 @Composable
-private fun RowDivider() = HorizontalDivider(Modifier.padding(start = 50.dp), color = MaterialTheme.colorScheme.surfaceVariant)
+private fun RowDivider() = HorizontalDivider(Modifier.padding(start = 50.dp), color = Glass.divider())
 
 @Composable
 private fun PrioritySegments(selected: Int, onSelect: (Int) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(4.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Priority.labels.forEachIndexed { i, label ->
             val sel = i == selected
             Row(
                 Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(10.dp))
-                    .then(if (sel) Modifier.background(MaterialTheme.colorScheme.surface) else Modifier)
+                    .then(if (sel) Modifier.shadow(3.dp, RoundedCornerShape(10.dp)).background(Glass.selected()) else Modifier)
                     .clickable { onSelect(i) },
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
@@ -688,7 +739,7 @@ private fun RepeatButton(value: Recurrence, onChange: (Recurrence) -> Unit) {
 @Composable
 private fun NotesField(value: String, onChange: (String) -> Unit) {
     Box(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Glass.fill()).border(1.dp, Glass.border(), RoundedCornerShape(16.dp)).padding(14.dp)
     ) {
         if (value.isEmpty()) Text("Add notes", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         BasicTextField(

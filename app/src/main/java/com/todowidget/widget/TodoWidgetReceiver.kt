@@ -1,21 +1,143 @@
 package com.todowidget.widget
 
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
-import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import android.content.Intent
+import android.os.Bundle
+import com.todowidget.data.Task
+import com.todowidget.data.TaskFilter
+import com.todowidget.data.TaskRepository
 import com.todowidget.scheduling.DayChangeScheduler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import java.time.LocalDate
 
-class TodoWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = TodoWidget()
+/**
+ * Widget provider. Taps arrive here as direct broadcasts and are answered with an immediate
+ * RemoteViews update, with no job queue and no trampoline activity.
+ * (Class name kept from v1/v2 so widgets already on the home screen keep working.)
+ */
+class TodoWidgetReceiver : AppWidgetProvider() {
 
-    override fun onEnabled(context: Context) {
-        super.onEnabled(context)
-        DayChangeScheduler.schedule(context)
+    override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action
+        if (action !in OWN_ACTIONS) {
+            super.onReceive(context, intent)
+            return
+        }
+        val widgetId = intent.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        val taskId = intent.getLongExtra(EXTRA_TASK_ID, -1L)
+        val arg = intent.getIntExtra(EXTRA_ARG, 0)
+        async {
+            when (action) {
+                // UI-only changes: no database access, redraw from the in-memory snapshot.
+                ACTION_SET_FILTER -> {
+                    WidgetState.setFilter(context, widgetId, TaskFilter.entries.getOrElse(arg) { TaskFilter.TODAY })
+                    WidgetUpdater.update(context, widgetId)
+                }
+                ACTION_CYCLE -> {
+                    WidgetState.setFilter(context, widgetId, WidgetState.filter(context, widgetId).next())
+                    WidgetUpdater.update(context, widgetId)
+                }
+                ACTION_PAGE -> {
+                    WidgetState.setPage(context, widgetId, WidgetState.page(context, widgetId) + arg)
+                    WidgetUpdater.update(context, widgetId)
+                }
+                ACTION_TOGGLE_COMPLETED -> {
+                    WidgetState.toggleShowDone(context, widgetId)
+                    WidgetUpdater.update(context, widgetId)
+                }
+                // Data changes: the repository writes, then redraws every widget.
+                ACTION_TOGGLE -> TaskRepository.get(context).toggleDone(taskId)
+                ACTION_DEFER -> TaskRepository.get(context).deferToTomorrow(taskId)
+            }
+        }
     }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        super.onUpdate(context, appWidgetManager, appWidgetIds)
+        DayChangeScheduler.schedule(context)
+        async { WidgetUpdater.updateAll(context, fresh = true) }
+    }
+
+    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
+        // Resized: pick the layout and page size for the new size.
+        async { WidgetUpdater.update(context, appWidgetId) }
+    }
+
+    override fun onEnabled(context: Context) {
         DayChangeScheduler.schedule(context)
     }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        appWidgetIds.forEach { WidgetState.remove(context, it) }
+    }
+
+    private fun async(block: suspend () -> Unit) {
+        val pending = goAsync()
+        scope.launch {
+            try { block() } finally { pending.finish() }
+        }
+    }
+
+    companion object {
+        const val ACTION_TOGGLE = "com.todowidget.widget.TOGGLE"
+        const val ACTION_DEFER = "com.todowidget.widget.DEFER"
+        const val ACTION_SET_FILTER = "com.todowidget.widget.SET_FILTER"
+        const val ACTION_CYCLE = "com.todowidget.widget.CYCLE"
+        const val ACTION_PAGE = "com.todowidget.widget.PAGE"
+        const val ACTION_TOGGLE_COMPLETED = "com.todowidget.widget.TOGGLE_COMPLETED"
+        private val OWN_ACTIONS = setOf(ACTION_TOGGLE, ACTION_DEFER, ACTION_SET_FILTER, ACTION_CYCLE, ACTION_PAGE, ACTION_TOGGLE_COMPLETED)
+
+        const val EXTRA_WIDGET_ID = "widget_id"
+        const val EXTRA_TASK_ID = "task_id"
+        const val EXTRA_ARG = "arg"
+
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    }
+}
+
+/** Renders widgets. Keeps the last task list in memory so tab/page switches never touch the database. */
+object WidgetUpdater {
+    @Volatile private var snapshot: List<Task>? = null
+    @Volatile private var snapshotDay: Long = -1
+
+    /** Redraw every placed widget. [fresh] re-reads the database (after any data change). */
+    suspend fun updateAll(context: Context, fresh: Boolean = true) {
+        val ids = ids(context)
+        if (ids.isEmpty()) return
+        val tasks = tasks(context, fresh)
+        ids.forEach { push(context, it, tasks) }
+    }
+
+    /** Redraw one widget from the snapshot (UI-only change such as a tab switch). */
+    suspend fun update(context: Context, widgetId: Int) {
+        push(context, widgetId, tasks(context, fresh = false))
+    }
+
+    private suspend fun tasks(context: Context, fresh: Boolean): List<Task> {
+        val today = LocalDate.now().toEpochDay()
+        val cached = snapshot
+        if (!fresh && cached != null && snapshotDay == today) return cached
+        val repo = TaskRepository.get(context)
+        repo.rolloverIfNeeded()
+        return repo.getAll().also { snapshot = it; snapshotDay = today }
+    }
+
+    private fun push(context: Context, widgetId: Int, tasks: List<Task>) {
+        val mgr = AppWidgetManager.getInstance(context)
+        val opts = mgr.getAppWidgetOptions(widgetId)
+        // Portrait size: min width × max height.
+        val size = WidgetRenderer.Size(
+            widthDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0),
+            heightDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0),
+        )
+        mgr.updateAppWidget(widgetId, WidgetRenderer.render(context, widgetId, tasks, size))
+    }
+
+    fun ids(context: Context): IntArray =
+        AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, TodoWidgetReceiver::class.java))
 }

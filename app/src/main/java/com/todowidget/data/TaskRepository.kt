@@ -1,9 +1,8 @@
 package com.todowidget.data
 
 import android.content.Context
-import androidx.glance.appwidget.updateAll
 import com.todowidget.notify.ReminderScheduler
-import com.todowidget.widget.TodoWidget
+import com.todowidget.widget.WidgetUpdater
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
@@ -29,6 +28,17 @@ class TaskRepository private constructor(private val context: Context) {
         val moved = dao.rollover(day)
         dao.purgeCompletedBefore(day - COMPLETED_RETENTION_DAYS)
         return moved
+    }
+
+    @Volatile private var lastRolloverDay = -1L
+
+    /** Cheap: runs the rollover query at most once per day per process. */
+    suspend fun rolloverIfNeeded() {
+        val day = LocalDate.now().toEpochDay()
+        if (day != lastRolloverDay) {
+            rollover()
+            lastRolloverDay = day
+        }
     }
 
     /** Rollover + redraw + re-plan alarms; used by the midnight alarm, boot and time changes. */
@@ -210,7 +220,7 @@ class TaskRepository private constructor(private val context: Context) {
 
     /** Redraw widgets and re-plan the next reminder alarm. */
     suspend fun onChanged() {
-        TodoWidget().updateAll(context)
+        WidgetUpdater.updateAll(context, fresh = true)
         ReminderScheduler.reschedule(context, dao.getAll())
     }
 

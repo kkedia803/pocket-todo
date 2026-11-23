@@ -7,10 +7,17 @@ See **[docs/APPROACH.md](docs/APPROACH.md)** for the feature research, behaviour
 
 ## Features
 
+**v3: speed + glass.** The widget no longer uses Jetpack Glance. It's drawn with plain
+RemoteViews, so tab switches, paging and ticking a task are a single broadcast and an immediate
+redraw (details in [docs/APPROACH.md](docs/APPROACH.md#6-v3-speed--glass)). There's a new
+"liquid glass" look for the widget, the app and the add/edit sheet, with a **Glass / Frosted /
+Solid** widget style picker in ⚙ Settings.
+
 **Widget** (resize it: 4×1 "Next up", 2×2 compact, 4×3+ full)
 - **Tap the ring** to complete a task. The ring's colour and thickness show priority (red = high, amber = medium, blue = low).
   Finished tasks fold into **Completed · n**; tap that to expand, and tap a ticked ring to undo.
 - **Tabs**: Today / Upcoming (grouped by day) / Someday. Each widget remembers its own tab.
+- Long lists are split into pages (**‹ 1/2 ›**) instead of scrolling. That keeps every tap instant.
 - Header: big date, weekday, **progress ring** and "3 of 7 done".
 - **Due soon** (amber) and **Overdue** (red) chips on timed tasks. "Carried over 2 days" and "Deferred 3×" show what keeps slipping.
 - **»** moves a task to tomorrow in one tap. **+** opens quick add.
@@ -32,7 +39,10 @@ priority `!high` `!med` `!low` (or `!!!` `!!` `!`), repeats `daily`, `weekdays`,
 
 Change these in the app with ⚙ → Notifications.
 
-**App**: the same look as the widget, with tabs for Today / Upcoming / Someday / Done, a 🏠 button to pin the widget, and ⚙ for notification settings.
+**App**: glass cards over a soft Material You colour backdrop. A progress card shows done,
+due soon, carried over and upcoming. **Swipe a task right to complete it, left to move it to
+tomorrow.** 🏠 pins the widget; ⚙ opens Settings (widget style, notifications, battery).
+The add/edit sheet **blurs your home screen behind it** on Android 12+ devices that support it.
 
 ## Build & install
 
@@ -69,10 +79,12 @@ they're less than 6 hours old.
 ```
 app/src/main/java/com/todowidget/
 ├── data/        Task entity, Room DAO/DB (+ migration), TaskLists, QuickParse, TaskRepository (rules)
-├── widget/      TodoWidget (Glance UI: full / compact / next-up), WidgetActions, receiver
+├── widget/      TodoWidgetReceiver (taps) + WidgetUpdater, WidgetRenderer (RemoteViews), WidgetPaging, WidgetState
 ├── notify/      ReminderPlanner (pure), ReminderScheduler (one "next alarm"), Notifier + actions, settings
 ├── scheduling/  Midnight alarm + boot/time-change receiver
 └── ui/          TaskEditorActivity (quick add + task sheet), MainActivity (+ settings), theme
 ```
 
 Run the unit tests with `./gradlew testDebugUnitTest`.
+Screenshots of the widget and app are rendered without a device by Paparazzi:
+`./gradlew recordPaparazziDebug` writes them to `app/src/test/snapshots/images/`.

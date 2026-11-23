@@ -136,6 +136,47 @@ The visual design was made as a canvas: https://claude.ai/artifact/3y5ygtQitutKL
 * Notification buttons go to `NotificationActionReceiver` → repository → widget redraws and the
   next alarm is re-planned.
 
+## 6. v3: speed + glass
+
+### Why the widget lagged
+v1/v2 used Jetpack Glance. Each tap (tab switch, checkbox, defer):
+1. went through Glance's action pipeline, which runs the widget session on **WorkManager**
+   (queued background work, which OxygenOS throttles);
+2. for taps inside the scrolling list, first launched an **invisible trampoline activity**
+   (a collection allows only one shared click template, so Glance uses an activity for it);
+3. on a fresh session, ran the **rollover SQL write** and re-queried the database, then
+   recomposed and serialised two **progress-ring bitmaps** over Binder.
+
+### What changed
+* **Plain RemoteViews + AppWidgetProvider.** A tap is one explicit broadcast to our receiver,
+  which builds the RemoteViews and calls `updateAppWidget` right away. No WorkManager, no Compose
+  runtime for the widget, no trampoline.
+* **Paging instead of a scrolling collection.** Rows are ordinary views, so each ring, row and
+  "»" gets its own direct PendingIntent. Page size comes from the real widget height
+  (`WidgetPaging`, unit-tested).
+* **UI-only taps never touch the database.** Tab, page and "Completed" redraw from an in-memory
+  snapshot. Data taps write, then redraw all widgets from one query.
+* **Rollover runs once per day per process** (`rolloverIfNeeded`) instead of on every render.
+* **Progress ring = 21 vector drawables** (5 % steps), sent as resource ids instead of bitmaps.
+* **Colours are resources** (light/night, Material You accent on 12+), resolved by the launcher,
+  so dark mode switches without a redraw from us.
+* The APK went from 2.6 MB to 1.7 MB.
+
+### Glass
+Design canvas: https://claude.ai/artifact/1iHeeaDy76VnwaPQGgwbTT
+* **Widget:** a translucent fill, a top highlight gradient and a 1 dp white hairline (layer-list
+  drawables). Android doesn't let a widget blur the wallpaper behind it, so translucency is as far
+  as it can go. **Frosted** (more opaque, for busy wallpapers) and **Solid** (Material You surface)
+  are options in Settings.
+* **App:** soft colour blobs from the Material You palette as the backdrop, glass cards
+  (translucent fill + gradient hairline + coloured shadow), a sliding glass segmented control,
+  an animated progress bar, swipe actions, and an animated settings transition.
+* **Sheets:** real blur of the home screen behind the sheet (`FLAG_BLUR_BEHIND`, Android 12+
+  when `isCrossWindowBlurEnabled`). Without blur support it falls back to a dim, near-opaque sheet.
+* Screenshots rendered off-device with Paparazzi caught two real bugs before shipping. A plain
+  `<View>` divider isn't allowed in RemoteViews ("Problem loading widget"), and dark-mode text
+  was black on black.
+
 ## 5. Roadmap: what else is worth adding
 
 Ranked by value for a daily todo widget:
