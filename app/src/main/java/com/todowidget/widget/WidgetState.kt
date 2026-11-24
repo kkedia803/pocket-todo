@@ -1,14 +1,13 @@
 package com.todowidget.widget
 
 import android.content.Context
-import com.todowidget.R
 import com.todowidget.data.TaskFilter
 
-/** How the widget background looks. Chosen in the app's settings, applies to every widget. */
-enum class WidgetStyle(val label: String, val background: Int) {
-    GLASS("Glass", R.drawable.wg_bg_glass),
-    FROSTED("Frosted", R.drawable.wg_bg_frosted),
-    SOLID("Solid", R.drawable.wg_bg_solid),
+/** How the widget looks. Chosen in the app's settings, applies to every widget. See [WidgetLook]. */
+enum class WidgetStyle(val label: String) {
+    GLASS("Liquid"),
+    FROSTED("Frosted"),
+    SOLID("Solid"),
 }
 
 /**

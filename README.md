@@ -7,11 +7,21 @@ See **[docs/APPROACH.md](docs/APPROACH.md)** for the feature research, behaviour
 
 ## Features
 
+**v4: Liquid Glass.** It follows Apple's Liquid Glass model, not generic "glassmorphism":
+- **The content is solid**: lists and cards.
+- **The controls float above it as Liquid Glass**: a capsule tab bar, round buttons and sheets.
+- **The glass is clear and bends the content behind it at its edges** (a GPU shader, Android 13+).
+- **It has a specular rim** that is bright top-left with a glint bottom-right.
+- **The selected tab is a glass droplet** that stretches as it slides.
+
+The widget gets the same clear body, rim, glow and lens-capsule tabs, and **adapts its text
+colour to your wallpaper**. More detail is in [docs/APPROACH.md](docs/APPROACH.md#7-v4-liquid-glass).
+
 **v3: speed + glass.** The widget no longer uses Jetpack Glance. It's drawn with plain
 RemoteViews, so tab switches, paging and ticking a task are a single broadcast and an immediate
 redraw (details in [docs/APPROACH.md](docs/APPROACH.md#6-v3-speed--glass)). There's a new
 "liquid glass" look for the widget, the app and the add/edit sheet, with a **Glass / Frosted /
-Solid** widget style picker in ⚙ Settings.
+Solid** widget style picker in ⚙ Settings (v4 renames Glass to **Liquid**).
 
 **Widget** (resize it: 4×1 "Next up", 2×2 compact, 4×3+ full)
 - **Tap the ring** to complete a task. The ring's colour and thickness show priority (red = high, amber = medium, blue = low).

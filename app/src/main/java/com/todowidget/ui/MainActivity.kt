@@ -47,10 +47,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -66,6 +70,7 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -80,7 +85,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -101,11 +105,15 @@ import com.todowidget.notify.NotifySettings
 import com.todowidget.scheduling.DayChangeScheduler
 import com.todowidget.ui.theme.Glass
 import com.todowidget.ui.theme.GlassBackground
-import com.todowidget.ui.theme.GlassIconButton
-import com.todowidget.ui.theme.GlassSegmented
+import com.todowidget.ui.theme.LiquidIconButton
+import com.todowidget.ui.theme.LiquidTab
+import com.todowidget.ui.theme.LiquidTabBar
+import com.todowidget.ui.theme.LocalLiquidBackdrop
 import com.todowidget.ui.theme.PriorityRing
 import com.todowidget.ui.theme.TodoTheme
-import com.todowidget.ui.theme.glass
+import com.todowidget.ui.theme.contentCard
+import com.todowidget.ui.theme.liquidBackdropSource
+import com.todowidget.ui.theme.rememberLiquidBackdrop
 import com.todowidget.widget.TodoWidgetReceiver
 import com.todowidget.widget.WidgetState
 import com.todowidget.widget.WidgetStyle
@@ -134,25 +142,36 @@ class MainActivity : ComponentActivity() {
 private fun AppRoot() {
     var settings by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = settings) { settings = false }
-    GlassBackground {
-        AnimatedContent(
-            targetState = settings,
-            transitionSpec = {
-                if (targetState) (slideInHorizontally { it / 3 } + fadeIn()) togetherWith (slideOutHorizontally { -it / 6 } + fadeOut())
-                else (slideInHorizontally { -it / 6 } + fadeIn()) togetherWith (slideOutHorizontally { it / 3 } + fadeOut())
-            },
-            label = "screen",
-        ) { s ->
-            if (s) SettingsScreen(onBack = { settings = false }) else HomeScreen(onSettings = { settings = true })
+    AnimatedContent(
+        targetState = settings,
+        transitionSpec = {
+            if (targetState) (slideInHorizontally { it / 3 } + fadeIn()) togetherWith (slideOutHorizontally { -it / 6 } + fadeOut())
+            else (slideInHorizontally { -it / 6 } + fadeIn()) togetherWith (slideOutHorizontally { it / 3 } + fadeOut())
+        },
+        label = "screen",
+    ) { s ->
+        if (s) SettingsScreen(onBack = { settings = false }) else HomeScreen(onSettings = { settings = true })
+    }
+}
+
+/**
+ * Two layers, Liquid Glass style: [content] is recorded as the backdrop; [controls] float on top
+ * and refract it. Controls are siblings of the content, never inside it.
+ */
+@Composable
+fun LiquidScaffold(content: @Composable () -> Unit, controls: @Composable () -> Unit) {
+    val backdrop = rememberLiquidBackdrop()
+    CompositionLocalProvider(LocalLiquidBackdrop provides backdrop) {
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().liquidBackdropSource(backdrop)) {
+                GlassBackground { content() }
+            }
+            CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface) { controls() }
         }
     }
 }
 
-private val tabs = listOf("Today", "Upcoming", "Someday", "Done")
-
-// ============================================================================= home
-
-/** Everything the home screen can do, so the UI itself stays free of database code (and previewable). */
+/** Everything the home screen can do, so the UI stays free of database code (and previewable). */
 class HomeActions(
     val toggle: (Long) -> Unit = {},
     val tomorrow: (Long) -> Unit = {},
@@ -163,6 +182,10 @@ class HomeActions(
     val openNotificationSettings: () -> Unit = {},
     val settings: () -> Unit = {},
 )
+
+private val tabTitles = listOf("Today", "Upcoming", "Someday", "Done")
+
+// ============================================================================= home
 
 @Composable
 private fun HomeScreen(onSettings: () -> Unit) {
@@ -184,13 +207,53 @@ private fun HomeScreen(onSettings: () -> Unit) {
             settings = onSettings,
         )
     }
-    HomeContent(all, notificationsOff = !Notifier.canPost(context), actions = actions)
+    LiquidHome(all, notificationsOff = !Notifier.canPost(context), actions = actions)
 }
 
 @Composable
-fun HomeContent(all: List<Task>, notificationsOff: Boolean, actions: HomeActions, initialTab: Int = 0) {
-    val context = LocalContext.current
+fun LiquidHome(all: List<Task>, notificationsOff: Boolean, actions: HomeActions, initialTab: Int = 0) {
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
+    val today = LocalDate.now()
+    val open = remember(all, today) { TaskLists.openToday(all, today) }
+    LiquidScaffold(
+        content = { HomeContent(all, tab, notificationsOff, actions) },
+        controls = {
+            // Top-right floating buttons
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 10.dp, end = 16.dp), horizontalArrangement = Arrangement.End) {
+                LiquidIconButton(Icons.Filled.Home, "Add widget to home screen", onClick = actions.pinWidget)
+                Spacer(Modifier.width(10.dp))
+                LiquidIconButton(Icons.Filled.Settings, "Settings", onClick = actions.settings)
+            }
+            // Bottom: tab bar + new-task button
+            Box(Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp), contentAlignment = Alignment.BottomCenter) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LiquidTabBar(
+                        tabs = listOf(
+                            LiquidTab("Today", Icons.AutoMirrored.Filled.List, badge = open.size),
+                            LiquidTab("Upcoming", Icons.Filled.DateRange),
+                            LiquidTab("Someday", Icons.Filled.Star),
+                            LiquidTab("Done", Icons.Filled.Done),
+                        ),
+                        selected = tab,
+                        onSelect = { tab = it },
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    LiquidIconButton(
+                        Icons.Filled.Add, "New task", size = 64.dp,
+                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.78f),
+                        iconTint = MaterialTheme.colorScheme.onPrimary,
+                        onClick = actions.add,
+                    )
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun HomeContent(all: List<Task>, tab: Int, notificationsOff: Boolean, actions: HomeActions) {
+    val context = LocalContext.current
     var showDone by rememberSaveable { mutableStateOf(false) }
     val today = LocalDate.now()
     val now = System.currentTimeMillis()
@@ -211,113 +274,81 @@ fun HomeContent(all: List<Task>, notificationsOff: Boolean, actions: HomeActions
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()
-                .padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            // Large title header
-            Row(verticalAlignment = Alignment.Bottom) {
-                Column(Modifier.weight(1f).padding(start = 4.dp)) {
-                    Text(
-                        today.format(DateTimeFormatter.ofPattern("EEEE, d MMM")).uppercase(),
-                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(tabs[tab], fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
-                }
-                GlassIconButton(Icons.Filled.Home, "Add widget to home screen", actions.pinWidget)
-                Spacer(Modifier.width(8.dp))
-                GlassIconButton(Icons.Filled.Settings, "Settings", actions.settings)
-            }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()
+            // Room at the bottom so the last row can scroll out from under the floating tab bar.
+            .padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 140.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Column(Modifier.padding(start = 4.dp, end = 120.dp)) {
+            Text(
+                today.format(DateTimeFormatter.ofPattern("EEEE, d MMM")).uppercase(),
+                fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(tabTitles[tab], fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
+        }
 
+        if (tab == 0) {
             ProgressCard(done = doneToday.size, total = doneToday.size + open.size, open = open, upcomingCount = upcoming.size, now = now, use24h = use24h)
+        }
 
-            if (notificationsOff) {
-                Row(
-                    Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp), elevation = 4.dp).padding(start = 16.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Notifications are off, so reminders can't reach you.", Modifier.weight(1f), fontSize = 13.sp)
-                    TextButton(onClick = actions.openNotificationSettings) { Text("Turn on", fontWeight = FontWeight.Bold) }
-                }
+        if (notificationsOff) {
+            Row(
+                Modifier.fillMaxWidth().contentCard(RoundedCornerShape(20.dp)).padding(start = 16.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Notifications are off, so reminders can't reach you.", Modifier.weight(1f), fontSize = 13.sp)
+                TextButton(onClick = actions.openNotificationSettings) { Text("Turn on", fontWeight = FontWeight.Bold) }
             }
+        }
 
-            GlassSegmented(tabs, tab, { tab = it }, badge = open.size)
+        if (tab == 3 && rows.isNotEmpty()) {
+            TextButton(onClick = actions.clearCompleted, modifier = Modifier.align(Alignment.End)) { Text("Clear completed") }
+        }
 
-            if (tab == 3 && rows.isNotEmpty()) {
-                TextButton(onClick = actions.clearCompleted, modifier = Modifier.align(Alignment.End)) { Text("Clear completed") }
-            }
-
-            if (rows.isEmpty()) {
-                EmptyCard(tab, allDone = tab == 0 && doneToday.isNotEmpty())
-            } else {
-                Column(Modifier.fillMaxWidth().glass().animateContentSize().padding(vertical = 4.dp)) {
-                    var prevWasRow = false
-                    rows.forEach { r ->
-                        when (r) {
-                            is Task -> key(r.id) {
-                                if (prevWasRow) Box(Modifier.padding(start = 56.dp).fillMaxWidth().height(1.dp).background(Glass.divider()))
-                                SwipeTaskRow(
-                                    task = r, today = today, now = now, use24h = use24h,
-                                    onToggle = { actions.toggle(r.id) },
-                                    onTomorrow = { actions.tomorrow(r.id) },
-                                    onOpen = { actions.open(r.id) },
-                                )
-                                prevWasRow = true
-                            }
-                            is String -> {
-                                Text(r, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
-                                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 2.dp))
-                                prevWasRow = false
-                            }
+        if (rows.isEmpty()) {
+            EmptyCard(tab, allDone = tab == 0 && doneToday.isNotEmpty())
+        } else {
+            Column(Modifier.fillMaxWidth().contentCard().animateContentSize().padding(vertical = 4.dp)) {
+                var prevWasRow = false
+                rows.forEach { r ->
+                    when (r) {
+                        is Task -> key(r.id) {
+                            if (prevWasRow) Box(Modifier.padding(start = 56.dp).fillMaxWidth().height(1.dp).background(Glass.divider()))
+                            SwipeTaskRow(
+                                task = r, today = today, now = now, use24h = use24h,
+                                onToggle = { actions.toggle(r.id) },
+                                onTomorrow = { actions.tomorrow(r.id) },
+                                onOpen = { actions.open(r.id) },
+                            )
+                            prevWasRow = true
+                        }
+                        is String -> {
+                            Text(r, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
+                                color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 2.dp))
+                            prevWasRow = false
                         }
                     }
                 }
-                if (tab == 0 && doneToday.isNotEmpty()) {
-                    Row(
-                        Modifier.clip(RoundedCornerShape(12.dp)).clickable { showDone = !showDone }.padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Filled.Check, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.width(6.dp))
-                        Text((if (showDone) "Hide completed" else "Show completed") + " · ${doneToday.size}",
-                            fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                if (tab == 0 && open.isNotEmpty()) {
-                    Text("Tip: swipe right to complete, left to move to tomorrow",
-                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+            }
+            if (tab == 0 && doneToday.isNotEmpty()) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(12.dp)).clickable { showDone = !showDone }.padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Filled.Check, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(6.dp))
+                    Text((if (showDone) "Hide completed" else "Show completed") + " · ${doneToday.size}",
+                        fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-        }
-
-        // Floating "New task" pill
-        Row(
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(20.dp)
-                .height(56.dp)
-                .glassAccent()
-                .clickable(onClick = actions.add)
-                .padding(horizontal = 22.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
-            Spacer(Modifier.width(8.dp))
-            Text("New task", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            if (tab == 0 && open.isNotEmpty()) {
+                Text("Swipe right to complete, left to move to tomorrow",
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+            }
         }
     }
-}
-
-@Composable
-private fun Modifier.glassAccent(): Modifier {
-    val p = MaterialTheme.colorScheme.primary
-    val shape = RoundedCornerShape(28.dp)
-    return this
-        .shadow(14.dp, shape, ambientColor = p, spotColor = p)
-        .clip(shape)
-        .background(Brush.verticalGradient(listOf(p.copy(alpha = 0.90f), p)))
-        .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(0.45f), Color.White.copy(0.05f))), shape)
 }
 
 @Composable
@@ -326,14 +357,11 @@ private fun ProgressCard(done: Int, total: Int, open: List<Task>, upcomingCount:
     val soon = open.count { TaskLists.minutesUntilDue(it, now) != null || TaskLists.isOverdue(it, now) }
     val carried = open.count { it.rolloverCount > 0 }
     val firstTimed = open.filter { it.dueMinutes != null }.minByOrNull { it.dueMinutes!! }
-    Column(Modifier.fillMaxWidth().glass().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().contentCard().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(if (total == 0) "Nothing planned yet" else "$done of $total done", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            if (open.isNotEmpty()) {
-                Text(
-                    "${open.size} left" + (firstTimed?.let { " · first at " + TaskLists.timeLabel(it.dueMinutes!!, use24h) } ?: ""),
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            if (firstTimed != null) {
+                Text("first at " + TaskLists.timeLabel(firstTimed.dueMinutes!!, use24h), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Glass.divider())) {
@@ -349,7 +377,7 @@ private fun ProgressCard(done: Int, total: Int, open: List<Task>, upcomingCount:
 
 @Composable
 private fun Stat(value: String, label: String, modifier: Modifier, warn: Boolean = false) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(Glass.fill(strong = false)).padding(10.dp)) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(Glass.divider()).padding(10.dp)) {
         Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
         Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -358,12 +386,12 @@ private fun Stat(value: String, label: String, modifier: Modifier, warn: Boolean
 @Composable
 private fun EmptyCard(tab: Int, allDone: Boolean) {
     val (title, hint) = when (tab) {
-        0 -> if (allDone) "All done for today" to "Nice work. Enjoy the rest of the day." else "All clear" to "Tap New task, or use + on the widget"
+        0 -> if (allDone) "All done for today" to "Nice work. Enjoy the rest of the day." else "All clear" to "Tap + to add a task"
         1 -> "Nothing planned" to "Tasks you defer show up here"
         2 -> "No someday ideas" to "Park tasks here to get them off today"
         else -> "Nothing completed yet" to "Finished tasks are kept for 30 days"
     }
-    Column(Modifier.fillMaxWidth().glass().padding(vertical = 36.dp, horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth().contentCard().padding(vertical = 36.dp, horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
         Text(hint, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -392,40 +420,36 @@ private fun SwipeTaskRow(task: Task, today: LocalDate, now: Long, use24h: Boolea
             val toRight = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
             val color by animateColorAsState(
                 when (state.dismissDirection) {
-                    SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
-                    SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.85f)
+                    SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primary
+                    SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.tertiary
                     else -> Color.Transparent
                 }, label = "swipe",
             )
             Box(Modifier.fillMaxSize().background(color).padding(horizontal = 22.dp),
                 contentAlignment = if (toRight) Alignment.CenterStart else Alignment.CenterEnd) {
-                // Only while actually swiping; otherwise it would show through the translucent row.
                 if (state.dismissDirection != SwipeToDismissBoxValue.Settled) {
-                    Text(if (toRight) (if (task.isDone) "Reopen" else "Done") else "Tomorrow »",
-                        color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(if (toRight) (if (task.isDone) "Reopen" else "Done") else "Tomorrow »", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             }
         },
     ) {
-        TaskRow(task, today, now, use24h, swiping = state.dismissDirection != SwipeToDismissBoxValue.Settled, onToggle, onOpen)
+        TaskRow(task, today, now, use24h, onToggle, onOpen)
     }
 }
 
 @Composable
-private fun TaskRow(task: Task, today: LocalDate, now: Long, use24h: Boolean, swiping: Boolean, onToggle: () -> Unit, onOpen: () -> Unit) {
+private fun TaskRow(task: Task, today: LocalDate, now: Long, use24h: Boolean, onToggle: () -> Unit, onOpen: () -> Unit) {
     val overdue = TaskLists.isOverdue(task, now)
     val soon = TaskLists.minutesUntilDue(task, now) != null
     val meta = TaskLists.meta(task, today, skipTime = overdue || soon, use24h = use24h)
-    val pop by animateFloatAsState(if (task.isDone) 1f else 0.0f, spring(dampingRatio = 0.4f), label = "pop")
+    val pop by animateFloatAsState(if (task.isDone) 1f else 0f, spring(dampingRatio = 0.4f), label = "pop")
     Row(
-        // While swiping, the row gets a solid fill so the coloured action behind it doesn't show through the glass.
-        Modifier.fillMaxWidth()
-            .background(if (swiping) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent)
-            .clickable(onClick = onOpen).padding(end = 16.dp),
+        // Solid (card colour) so the swipe action colour only shows where the row has moved away.
+        Modifier.fillMaxWidth().background(Glass.card()).clickable(onClick = onOpen).padding(end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(56.dp).clip(CircleShape).clickable(onClick = onToggle), contentAlignment = Alignment.Center) {
-            Box(Modifier.scale(1f + 0.15f * pop * (1f - pop) * 4f)) { PriorityRing(task.priority, task.isDone, 22.dp) }
+            Box(Modifier.scale(1f + 0.6f * pop * (1f - pop))) { PriorityRing(task.priority, task.isDone, 22.dp) }
         }
         Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
             Text(
@@ -435,14 +459,14 @@ private fun TaskRow(task: Task, today: LocalDate, now: Long, use24h: Boolean, sw
                 textDecoration = if (task.isDone) TextDecoration.LineThrough else null,
                 color = if (task.isDone) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             )
-            if ((overdue || soon) && task.dueMinutes != null || meta.isNotEmpty()) {
+            if (((overdue || soon) && task.dueMinutes != null) || meta.isNotEmpty()) {
                 Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                     if ((overdue || soon) && task.dueMinutes != null) {
-                        val bg = if (overdue) MaterialTheme.colorScheme.error.copy(alpha = 0.15f) else Color(0xFFFFB45A).copy(alpha = 0.35f)
+                        val bg = if (overdue) MaterialTheme.colorScheme.error.copy(alpha = 0.14f) else Color(0xFFFFB45A).copy(alpha = 0.32f)
                         val fg = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
                         Text((if (overdue) "Overdue · " else "Due soon · ") + TaskLists.timeLabel(task.dueMinutes, use24h),
                             fontSize = 11.sp, fontWeight = FontWeight.Bold, color = fg,
-                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(bg).padding(horizontal = 6.dp, vertical = 2.dp))
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(bg).padding(horizontal = 7.dp, vertical = 2.dp))
                         if (meta.isNotEmpty()) Spacer(Modifier.width(6.dp))
                     }
                     if (meta.isNotEmpty()) {
@@ -459,6 +483,18 @@ private fun TaskRow(task: Task, today: LocalDate, now: Long, use24h: Boolean, sw
 
 @Composable
 private fun SettingsScreen(onBack: () -> Unit) {
+    LiquidScaffold(
+        content = { SettingsContent() },
+        controls = {
+            Row(Modifier.statusBarsPadding().padding(start = 16.dp, top = 10.dp)) {
+                LiquidIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onClick = onBack)
+            }
+        },
+    )
+}
+
+@Composable
+private fun SettingsContent() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val use24h = remember { DateFormat.is24HourFormat(context) }
@@ -474,17 +510,13 @@ private fun SettingsScreen(onBack: () -> Unit) {
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp).padding(top = 70.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            GlassIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack)
-            Spacer(Modifier.width(12.dp))
-            Text("Settings", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp)
-        }
+        Text("Settings", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp, modifier = Modifier.padding(start = 4.dp))
 
         SectionHeader("Widget style")
-        Row(Modifier.fillMaxWidth().glass().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().contentCard().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             WidgetStyle.entries.forEach { s ->
                 StyleOption(s, selected = s == style, modifier = Modifier.weight(1f)) {
                     style = s
@@ -493,9 +525,11 @@ private fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
         }
+        Text("Liquid adapts its text colour to your wallpaper. Pick Frosted if your wallpaper is very busy.",
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 6.dp))
 
         SectionHeader("Notifications")
-        Column(Modifier.fillMaxWidth().glass()) {
+        Column(Modifier.fillMaxWidth().contentCard()) {
             SettingSwitch("Task reminders", "Before a task is due, and if it's still not done", prefs.remindersEnabled) { update(prefs.copy(remindersEnabled = it)) }
             SettingDivider()
             var menu by remember { mutableStateOf(false) }
@@ -516,7 +550,7 @@ private fun SettingsScreen(onBack: () -> Unit) {
         }
 
         SectionHeader("OnePlus")
-        Column(Modifier.fillMaxWidth().glass()) {
+        Column(Modifier.fillMaxWidth().contentCard()) {
             SettingValue("Allow background activity", "So reminders and the widget update on time", "") {
                 context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
             }
@@ -547,22 +581,21 @@ private fun TimeDialog(which: String, initial: Int, use24h: Boolean, onDismiss: 
 @Composable
 private fun StyleOption(style: WidgetStyle, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val primary = MaterialTheme.colorScheme.primary
-    val dark = androidx.compose.foundation.isSystemInDarkTheme()
-    val (fill, borderAlpha) = when (style) {
-        WidgetStyle.GLASS -> (if (dark) Color(0x6B181620) else Color.White.copy(0.45f)) to 0.8f
-        WidgetStyle.FROSTED -> (if (dark) Color(0xD9181620) else Color.White.copy(0.80f)) to 0.9f
+    val (fill, rim) = when (style) {
+        WidgetStyle.GLASS -> Color.White.copy(0.14f) to 0.95f
+        WidgetStyle.FROSTED -> Color.White.copy(0.62f) to 0.9f
         WidgetStyle.SOLID -> MaterialTheme.colorScheme.surfaceContainerHigh to 0f
     }
-    Column(modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(16.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFFF7B5C9), Color(0xFFA9C7FF))))
-                .then(if (selected) Modifier.border(3.dp, primary, RoundedCornerShape(16.dp)) else Modifier),
+            Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(18.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFFFF9A62), Color(0xFF5B8CFF), Color(0xFFC04FD8))))
+                .then(if (selected) Modifier.border(3.dp, primary, RoundedCornerShape(18.dp)) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             Box(
-                Modifier.fillMaxWidth(0.7f).height(54.dp).clip(RoundedCornerShape(12.dp)).background(fill)
-                    .border(1.dp, Color.White.copy(borderAlpha), RoundedCornerShape(12.dp))
+                Modifier.fillMaxWidth(0.7f).height(54.dp).clip(RoundedCornerShape(16.dp)).background(fill)
+                    .border(1.2.dp, Brush.linearGradient(listOf(Color.White.copy(rim), Color.White.copy(rim * 0.15f), Color.White.copy(rim * 0.5f))), RoundedCornerShape(16.dp))
             )
         }
         Spacer(Modifier.height(8.dp))

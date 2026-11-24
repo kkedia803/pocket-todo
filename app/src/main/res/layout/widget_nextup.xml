@@ -55,7 +55,7 @@
         android:id="@+id/add"
         android:layout_width="44dp"
         android:layout_height="44dp"
-        android:background="@drawable/wg_add"
+        android:background="@drawable/wg_add_liquid"
         android:contentDescription="@string/add_task">
 
         <ImageView

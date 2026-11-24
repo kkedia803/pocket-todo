@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/wg_bg_frosted"
+    android:background="@drawable/wg_frost_on_light"
     android:orientation="vertical"
     android:padding="14dp"
     tools:ignore="HardcodedText">

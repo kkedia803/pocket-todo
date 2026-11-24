@@ -223,9 +223,9 @@ private fun QuickAddSheet(defaultSomeday: Boolean, close: () -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(22.dp))
                 .background(Glass.fill(strong = true))
-                .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(18.dp))
+                .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(22.dp))
                 .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -395,7 +395,7 @@ private fun TaskSheet(taskId: Long, close: () -> Unit) {
 
         Spacer(Modifier.height(14.dp))
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Glass.fill()).border(1.dp, Glass.border(), RoundedCornerShape(20.dp))
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Glass.fill(strong = true))
         ) {
             val timed = t.status != TaskStatus.INACTIVE
             DetailRow("◷", "Due time", dueMinutes?.let { TaskLists.timeLabel(it, use24h) } ?: "Add time", enabled = timed,
@@ -482,13 +482,13 @@ private fun Scrim(blur: Boolean, onDismiss: () -> Unit, content: @Composable () 
 @Composable
 private fun Sheet(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
-    val shape = RoundedCornerShape(32.dp)
-    // Glass when the backdrop is blurred; nearly opaque otherwise so text stays readable.
-    val alpha = if (LocalBlur.current) 0.72f else 0.96f
+    val shape = RoundedCornerShape(38.dp)
+    // Liquid Glass when the home screen behind is blurred; nearly opaque otherwise so text stays readable.
+    val alpha = if (LocalBlur.current) 0.62f else 0.96f
     val fill = if (dark) Color(0xFF1C1A22).copy(alpha = alpha) else Color(0xFFFAF8FF).copy(alpha = alpha)
     Surface(
-        modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(8.dp)
-            .border(1.dp, Glass.border(), shape),
+        modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(10.dp)
+            .border(1.4.dp, Glass.border(), shape),
         shape = shape,
         color = fill,
         shadowElevation = 12.dp,
@@ -506,7 +506,7 @@ private fun Sheet(content: @Composable () -> Unit) {
 
 @Composable
 private fun PillButton(label: String, primary: Boolean, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(26.dp)
     val p = MaterialTheme.colorScheme.primary
     Box(
         modifier
@@ -557,7 +557,7 @@ private fun Tag(text: String, color: Color? = null) {
 
 @Composable
 private fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(20.dp)
     Row(
         modifier = Modifier
             .height(40.dp)
@@ -593,14 +593,13 @@ private fun RowScope.Tile(
     icon: ImageVector? = null,
     glyph: String? = null,
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(22.dp)
     Row(
         modifier = Modifier
             .weight(1f)
             .height(60.dp)
             .clip(shape)
-            .background(Glass.fill())
-            .border(1.dp, Glass.border(), shape)
+            .background(Glass.fill(strong = true))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(start = 14.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -653,7 +652,7 @@ private fun RowScope.ActionTile(label: String, icon: ImageVector, primary: Boole
     val bg = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer
     val fg = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer
     Column(
-        modifier = Modifier.weight(1f).height(76.dp).clip(RoundedCornerShape(18.dp)).background(bg).clickable(onClick = onClick),
+        modifier = Modifier.weight(1f).height(76.dp).clip(RoundedCornerShape(26.dp)).background(bg).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -697,14 +696,14 @@ private fun RowDivider() = HorizontalDivider(Modifier.padding(start = 50.dp), co
 @Composable
 private fun PrioritySegments(selected: Int, onSelect: (Int) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)).padding(4.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Priority.labels.forEachIndexed { i, label ->
             val sel = i == selected
             Row(
-                Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(10.dp))
-                    .then(if (sel) Modifier.shadow(3.dp, RoundedCornerShape(10.dp)).background(Glass.selected()) else Modifier)
+                Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(19.dp))
+                    .then(if (sel) Modifier.shadow(3.dp, RoundedCornerShape(19.dp)).background(Glass.selected()) else Modifier)
                     .clickable { onSelect(i) },
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
@@ -739,7 +738,7 @@ private fun RepeatButton(value: Recurrence, onChange: (Recurrence) -> Unit) {
 @Composable
 private fun NotesField(value: String, onChange: (String) -> Unit) {
     Box(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Glass.fill()).border(1.dp, Glass.border(), RoundedCornerShape(16.dp)).padding(14.dp)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Glass.fill(strong = true)).padding(14.dp)
     ) {
         if (value.isEmpty()) Text("Add notes", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         BasicTextField(

@@ -10,7 +10,7 @@
     android:targetCellHeight="3"
     android:maxResizeWidth="600dp"
     android:maxResizeHeight="800dp"
-    android:previewImage="@drawable/wg_bg_frosted"
+    android:previewImage="@drawable/wg_frost_on_light"
     android:previewLayout="@layout/widget_preview"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="3600000"

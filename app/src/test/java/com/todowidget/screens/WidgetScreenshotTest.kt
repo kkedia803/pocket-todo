@@ -1,21 +1,27 @@
 package com.todowidget.screens
 
+import android.graphics.drawable.GradientDrawable
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
-import com.android.resources.NightMode
 import com.todowidget.data.Priority
 import com.todowidget.data.Recurrence
 import com.todowidget.data.Task
 import com.todowidget.data.TaskStatus
+import com.todowidget.widget.WidgetLook
 import com.todowidget.widget.WidgetRenderer
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
 
+/** Renders the real RemoteViews on top of a sample wallpaper, without a device. */
 class WidgetScreenshotTest {
     @get:Rule
     val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5, maxPercentDifference = 1.0)
+
+    @After fun reset() { WidgetLook.wallpaperOverride = null }
 
     private val d = LocalDate.now().toEpochDay()
     private val tasks = listOf(
@@ -23,45 +29,32 @@ class WidgetScreenshotTest {
         Task(id = 2, title = "Call the bank about card", priority = Priority.MEDIUM, date = d, rolloverCount = 2, createdAt = 2),
         Task(id = 3, title = "Buy groceries", priority = Priority.LOW, date = d, dueMinutes = 18 * 60, recurrence = Recurrence.WEEKLY, createdAt = 3),
         Task(id = 4, title = "Read 20 pages", date = d, recurrence = Recurrence.DAILY, createdAt = 4),
-        Task(id = 5, title = "Reply to Priya's email about the offsite", date = d, createdAt = 5),
+        Task(id = 5, title = "Reply to the offsite email", date = d, createdAt = 5),
         Task(id = 6, title = "Morning walk", status = TaskStatus.DONE, date = d, completedOn = d, completedAt = 6),
-        Task(id = 7, title = "Dentist appointment", priority = Priority.MEDIUM, date = d + 1, dueMinutes = 9 * 60 + 30),
     )
 
-    private fun shot(name: String, wDp: Int, hDp: Int) {
+    private fun shot(name: String, lightWallpaper: Boolean) {
+        WidgetLook.wallpaperOverride = lightWallpaper
         val ctx = paparazzi.context
-        val rv = WidgetRenderer.render(ctx, 1, tasks, WidgetRenderer.Size(wDp, hDp))
-        val density = ctx.resources.displayMetrics.density
-        val frame = FrameLayout(ctx).apply {
-            setBackgroundColor(0xFFD9C8EE.toInt())
-            setPadding((16 * density).toInt(), (16 * density).toInt(), (16 * density).toInt(), (16 * density).toInt())
+        val dp = ctx.resources.displayMetrics.density
+        val wall = if (lightWallpaper) intArrayOf(0xFFFDE7D8.toInt(), 0xFFE5ECFF.toInt(), 0xFFF6E1F7.toInt())
+        else intArrayOf(0xFFFF8A50.toInt(), 0xFF5B5BD6.toInt(), 0xFF2B1A5C.toInt())
+        val column = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, wall)
+            setPadding((16 * dp).toInt(), (24 * dp).toInt(), (16 * dp).toInt(), (24 * dp).toInt())
         }
-        val view = rv.apply(ctx, frame)
-        frame.addView(view, FrameLayout.LayoutParams((wDp * density).toInt(), (hDp * density).toInt()))
-        paparazzi.snapshot(frame, name)
+        fun add(w: Int, h: Int) {
+            val holder = FrameLayout(ctx)
+            holder.addView(WidgetRenderer.render(ctx, 1, tasks, WidgetRenderer.Size(w, h)).apply(ctx, holder))
+            column.addView(holder, LinearLayout.LayoutParams((w * dp).toInt(), (h * dp).toInt()).apply { bottomMargin = (16 * dp).toInt() })
+        }
+        add(360, 400)
+        add(360, 80)
+        add(170, 170)
+        paparazzi.snapshot(column, name)
     }
 
-    @Test fun full() = shot("full", 360, 400)
-    @Test fun compact() = shot("compact", 170, 170)
-    @Test fun nextUp() = shot("nextup", 360, 80)
-}
-
-class WidgetDarkScreenshotTest {
-    @get:Rule
-    val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(nightMode = NightMode.NIGHT), maxPercentDifference = 1.0)
-
-    @Test fun fullDark() {
-        val d = LocalDate.now().toEpochDay()
-        val tasks = listOf(
-            Task(id = 1, title = "Submit quarterly report", priority = Priority.HIGH, date = d, dueMinutes = 23 * 60 + 59),
-            Task(id = 2, title = "Call the bank about card", priority = Priority.MEDIUM, date = d, rolloverCount = 2),
-            Task(id = 3, title = "Buy groceries", priority = Priority.LOW, date = d, dueMinutes = 18 * 60),
-        )
-        val ctx = paparazzi.context
-        val rv = WidgetRenderer.render(ctx, 2, tasks, WidgetRenderer.Size(360, 330))
-        val density = ctx.resources.displayMetrics.density
-        val frame = FrameLayout(ctx).apply { setBackgroundColor(0xFF2A1F45.toInt()) }
-        frame.addView(rv.apply(ctx, frame), FrameLayout.LayoutParams((360 * density).toInt(), (330 * density).toInt()))
-        paparazzi.snapshot(frame, "full_dark")
-    }
+    @Test fun onDarkWallpaper() = shot("dark_wallpaper", lightWallpaper = false)
+    @Test fun onLightWallpaper() = shot("light_wallpaper", lightWallpaper = true)
 }

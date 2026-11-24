@@ -3,7 +3,6 @@
     <color name="w_glass_on">#FFF3F0F8</color>
     <color name="w_glass_on_variant">#FFCFCBD6</color>
     <color name="w_glass_fill">#6B181620</color>
-    <color name="w_frosted_fill">#D9181620</color>
     <color name="w_solid_fill">#FF211F26</color>
     <color name="w_glass_stroke">#29FFFFFF</color>
     <color name="w_glass_highlight">#1AFFFFFF</color>
@@ -15,14 +14,7 @@
     <color name="w_seg_sel">#33FFFFFF</color>
     <color name="w_accent">#FFC9C2FF</color>
     <color name="w_on_accent">#FF221D4F</color>
-    <color name="w_ring_track">#2EFFFFFF</color>
-    <color name="w_prio_high">#FFFF8A5C</color>
-    <color name="w_prio_medium">#FFF2C14E</color>
-    <color name="w_prio_low">#FF7FAEFF</color>
-    <color name="w_prio_none">#FFA39EAD</color>
     <color name="w_soon_bg">#59FFB45A</color>
     <color name="w_soon_text">#FFFFD8A0</color>
-    <color name="w_warn_text">#FFFFB4AB</color>
-    <color name="w_overdue_bg">#40FFB4AB</color>
     <color name="w_pager_bg">#1AFFFFFF</color>
 </resources>

@@ -7,8 +7,8 @@
 
     <LinearLayout
         android:layout_width="match_parent"
+        android:id="@+id/row_bg"
         android:layout_height="34dp"
-        android:background="@drawable/wg_card_small"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:baselineAligned="false">
