@@ -3,6 +3,8 @@
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Voice ideas. Recording only happens while the recorder sheet is on screen. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Exact reminder times. USE_EXACT_ALARM is granted automatically on Android 13+ for reminder apps. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission
@@ -31,6 +33,16 @@
             android:name=".ui.TaskEditorActivity"
             android:exported="false"
             android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Todo.Dialog"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Mic sheet opened from the widget / app. Survives rotation without restarting the recording. -->
+        <activity
+            android:name=".ideas.RecordIdeaActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:exported="false"
             android:taskAffinity=""
             android:theme="@style/Theme.Todo.Dialog"
             android:windowSoftInputMode="adjustResize" />

@@ -208,6 +208,24 @@ It gets everything else:
 
 **Frosted** is there for very busy wallpapers. **Solid** follows the system dark mode.
 
+## 8. v5: Idea mode
+
+**Scope (this iteration):** a separate Ideas section in the app, with text or voice ideas. The
+widget gets a record button only; ideas are never listed on the widget.
+
+| Piece | Decision |
+|---|---|
+| Storage | Room table `ideas` (`text`, `audioFile`, `durationMs`, `createdAt`). Migration 2→3 creates it; its SQL is checked against Room's exported schema (`app/schemas/`). Tasks are untouched. |
+| Audio | `MediaRecorder`, mono AAC `.m4a` at 64 kbps (about 0.5 MB/min), in `files/ideas/` (private, deleted with the idea). Recordings under 0.7 s are discarded; the limit is 10 min. |
+| Recording from the widget | The widget mic opens `RecordIdeaActivity`, a small glass sheet with the home screen blurred behind it, which **starts recording immediately**. Android only lets apps use the microphone from a visible screen, which is why this isn't a background recorder. |
+| Never lose an idea | Tapping outside the sheet, pressing Home or turning the screen off while recording all **save** the recording. Only "Discard" throws it away. |
+| Permission | `RECORD_AUDIO` is asked for on the first recording. If it's denied, the sheet offers "Open Settings" or "Type instead". |
+| App UI | A fifth tab, **Ideas**: a write box, then ideas grouped by day, newest first. Voice ideas have a play/pause button, a progress bar and the duration. Tap an idea to edit it, add a note, or delete it. On this tab the floating button becomes a mic. |
+| Playback | One `MediaPlayer` for the screen: starting one note stops the previous one, and it's released when you leave. |
+
+Possible next steps: on-device transcription (Android `SpeechRecognizer`), "turn into task",
+search, and tags.
+
 ## 5. Roadmap: what else is worth adding
 
 Ranked by value for a daily todo widget:

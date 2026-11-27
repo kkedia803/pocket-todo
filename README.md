@@ -7,6 +7,17 @@ See **[docs/APPROACH.md](docs/APPROACH.md)** for the feature research, behaviour
 
 ## Features
 
+**v5: Idea mode.** A separate **Ideas** section for thoughts that aren't tasks:
+- **Type an idea** in the "Write an idea…" box at the top of the Ideas tab.
+- **Record a voice idea** with the mic, which replaces the + button on the Ideas tab. The
+  recording is saved as audio and plays back right in the list.
+- **The widget has a mic button** on every size. One tap opens a small recorder over the home
+  screen and starts recording at once. Tap stop and it's saved. Ideas are **not shown on the
+  widget**; open the app to see them.
+- **Edit an idea** to add a note to a voice idea, or edit or delete a text idea.
+- **Private:** audio stays in the app's private storage on the phone (about 0.5 MB per minute).
+  Pressing Home mid-recording saves what you said rather than losing it.
+
 **v4: Liquid Glass.** It follows Apple's Liquid Glass model, not generic "glassmorphism":
 - **The content is solid**: lists and cards.
 - **The controls float above it as Liquid Glass**: a capsule tab bar, round buttons and sheets.

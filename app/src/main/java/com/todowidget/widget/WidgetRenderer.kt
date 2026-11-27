@@ -18,6 +18,7 @@ import com.todowidget.data.Task
 import com.todowidget.data.TaskFilter
 import com.todowidget.data.TaskLists
 import com.todowidget.data.TaskStatus
+import com.todowidget.ideas.RecordIdeaActivity
 import com.todowidget.ui.MainActivity
 import com.todowidget.ui.TaskEditorActivity
 import java.time.LocalDate
@@ -48,6 +49,10 @@ object WidgetRenderer {
             else -> full(ctx, size)
         }
         rv.setInt(R.id.root, "setBackgroundResource", ctx.look.background)
+        // Mic: record an idea straight from the home screen (ideas themselves are only shown in the app).
+        rv.setInt(R.id.record, "setBackgroundResource", ctx.look.lens)
+        rv.setInt(R.id.record_icon, "setColorFilter", ctx.look.ink)
+        rv.click(R.id.record, recordIntent(context))
         return rv
     }
 
@@ -368,6 +373,13 @@ object WidgetRenderer {
         Intent(c, TaskEditorActivity::class.java)
             .setData(Uri.parse("todowidget://add/${filter.name}"))
             .putExtra(TaskEditorActivity.EXTRA_DEFAULT_SOMEDAY, filter == TaskFilter.SOMEDAY)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+    )
+
+    private fun recordIntent(c: Context) = activity(
+        c,
+        Intent(c, RecordIdeaActivity::class.java)
+            .setData(Uri.parse("todowidget://record"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
     )
 

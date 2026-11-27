@@ -131,16 +131,6 @@ class TaskEditorActivity : ComponentActivity() {
         }
     }
 
-    /** Blurs whatever is behind this window (the home screen). Returns false where unsupported. */
-    private fun enableBlurBehind(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
-        val wm = getSystemService(android.view.WindowManager::class.java)
-        if (wm?.isCrossWindowBlurEnabled != true) return false
-        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-        window.attributes = window.attributes.also { it.blurBehindRadius = (40 * resources.displayMetrics.density).toInt() }
-        return true
-    }
-
     companion object {
         const val EXTRA_TASK_ID = "task_id"
         const val EXTRA_DEFAULT_SOMEDAY = "default_someday"
@@ -466,10 +456,10 @@ private fun TaskSheet(taskId: Long, close: () -> Unit) {
 
 // ============================================================================= building blocks
 
-private val LocalBlur = androidx.compose.runtime.staticCompositionLocalOf { false }
+internal val LocalBlur = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 @Composable
-private fun Scrim(blur: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun Scrim(blur: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -480,7 +470,7 @@ private fun Scrim(blur: Boolean, onDismiss: () -> Unit, content: @Composable () 
 }
 
 @Composable
-private fun Sheet(content: @Composable () -> Unit) {
+internal fun Sheet(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val shape = RoundedCornerShape(38.dp)
     // Liquid Glass when the home screen behind is blurred; nearly opaque otherwise so text stays readable.
@@ -505,7 +495,7 @@ private fun Sheet(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun PillButton(label: String, primary: Boolean, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun PillButton(label: String, primary: Boolean, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(26.dp)
     val p = MaterialTheme.colorScheme.primary
     Box(

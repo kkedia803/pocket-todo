@@ -1,0 +1,269 @@
+package com.todowidget.ideas
+
+import android.media.MediaPlayer
+import android.text.format.DateFormat
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.todowidget.data.Idea
+import com.todowidget.data.IdeaLists
+import com.todowidget.ui.theme.AppIcons
+import com.todowidget.ui.theme.Glass
+import com.todowidget.ui.theme.contentCard
+import kotlinx.coroutines.delay
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/** What the Ideas section can do (kept separate from the database so the UI is previewable). */
+class IdeaActions(
+    val addText: (String) -> Unit = {},
+    val record: () -> Unit = {},
+    val update: (Long, String) -> Unit = { _, _ -> },
+    val delete: (Idea) -> Unit = {},
+    val audioFile: (Idea) -> File? = { null },
+)
+
+/** The Ideas section: write box, then ideas grouped by day, newest first. Content layer (solid cards). */
+@Composable
+fun IdeasContent(ideas: List<Idea>, actions: IdeaActions) {
+    val player = rememberIdeaPlayer()
+    var editing by remember { mutableStateOf<Idea?>(null) }
+    val today = LocalDate.now()
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Composer(actions.addText)
+        if (ideas.isEmpty()) {
+            Column(Modifier.fillMaxWidth().contentCard().padding(vertical = 32.dp, horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(AppIcons.Lightbulb, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+                Spacer(Modifier.height(8.dp))
+                Text("No ideas yet", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Tap the mic to say it, or write it above. The widget's mic records straight from your home screen.",
+                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            IdeaLists.byDay(ideas, today).forEach { (label, dayIdeas) ->
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
+                        color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp))
+                    Column(Modifier.fillMaxWidth().contentCard().animateContentSize()) {
+                        dayIdeas.forEachIndexed { i, idea ->
+                            key(idea.id) {
+                                if (i > 0) Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(1.dp).background(Glass.divider()))
+                                IdeaRow(idea, player, actions) { editing = idea }
+                            }
+                        }
+                    }
+                }
+            }
+            Text("${ideas.size} idea" + (if (ideas.size == 1) "" else "s") + " · only on this phone",
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+        }
+    }
+    editing?.let { idea ->
+        EditIdeaDialog(
+            idea,
+            onDismiss = { editing = null },
+            onSave = { actions.update(idea.id, it); editing = null },
+            onDelete = { if (player.playingId == idea.id) player.stop(); actions.delete(idea); editing = null },
+        )
+    }
+}
+
+@Composable
+private fun Composer(onAdd: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    Row(Modifier.fillMaxWidth().contentCard(RoundedCornerShape(24.dp)).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).padding(vertical = 10.dp)) {
+            if (text.isEmpty()) Text("Write an idea…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
+            BasicTextField(
+                value = text, onValueChange = { text = it }, maxLines = 6,
+                textStyle = TextStyle(fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        val enabled = text.isNotBlank()
+        Box(
+            Modifier.size(44.dp).clip(CircleShape)
+                .background(if (enabled) MaterialTheme.colorScheme.primary else Glass.divider())
+                .clickable(enabled = enabled) { onAdd(text); text = "" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.AutoMirrored.Filled.Send, "Save idea", modifier = Modifier.size(20.dp),
+                tint = if (enabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun IdeaRow(idea: Idea, player: IdeaPlayer, actions: IdeaActions, onEdit: () -> Unit) {
+    val context = LocalContext.current
+    val time = remember(idea.createdAt) {
+        Instant.ofEpochMilli(idea.createdAt).atZone(ZoneId.systemDefault()).toLocalTime()
+            .format(DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a"))
+    }
+    Row(Modifier.fillMaxWidth().clickable(onClick = onEdit).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
+        if (idea.isVoice) {
+            val playing = player.playingId == idea.id
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+                    .clickable { actions.audioFile(idea)?.let { player.toggle(idea, it) } },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(if (playing) AppIcons.Pause else AppIcons.Play, if (playing) "Pause" else "Play",
+                    tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                val progress = if (playing && idea.durationMs > 0) (player.positionMs.toFloat() / idea.durationMs).coerceIn(0f, 1f) else 0f
+                Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Glass.divider())) {
+                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.primary))
+                }
+                Row(Modifier.padding(top = 6.dp)) {
+                    Text(
+                        if (playing) "${IdeaLists.duration(player.positionMs)} / ${IdeaLists.duration(idea.durationMs)}"
+                        else "Voice · ${IdeaLists.duration(idea.durationMs)}",
+                        fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(time, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (idea.text.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(idea.text, fontSize = 15.sp)
+                }
+            }
+        } else {
+            Icon(AppIcons.Lightbulb, null, tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f), modifier = Modifier.padding(top = 2.dp).size(20.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(idea.text, fontSize = 16.sp)
+                Spacer(Modifier.height(4.dp))
+                Text(time, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditIdeaDialog(idea: Idea, onDismiss: () -> Unit, onSave: (String) -> Unit, onDelete: () -> Unit) {
+    var text by remember { mutableStateOf(idea.text) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (idea.isVoice) "Voice idea · ${IdeaLists.duration(idea.durationMs)}" else "Idea") },
+        text = {
+            OutlinedTextField(
+                value = text, onValueChange = { text = it }, minLines = 3, maxLines = 8,
+                label = { Text(if (idea.isVoice) "Add a note (optional)" else "Idea") },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onSave(text) }) { Text("Save") } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { if (confirmDelete) onDelete() else confirmDelete = true }) {
+                    Text(if (confirmDelete) "Tap again to delete" else "Delete", color = MaterialTheme.colorScheme.error)
+                }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+    )
+}
+
+// ============================================================================= playback
+
+/** One MediaPlayer for the whole list: starting a note stops the previous one. */
+@Stable
+class IdeaPlayer {
+    var playingId by mutableStateOf<Long?>(null)
+        private set
+    var positionMs by mutableLongStateOf(0L)
+        private set
+    private var player: MediaPlayer? = null
+
+    fun toggle(idea: Idea, file: File) {
+        if (playingId == idea.id) { stop(); return }
+        stop()
+        if (!file.exists()) return
+        player = runCatching {
+            MediaPlayer().apply {
+                setDataSource(file.absolutePath)
+                setOnCompletionListener { stop() }
+                prepare()
+                start()
+            }
+        }.getOrNull()
+        if (player != null) { playingId = idea.id; positionMs = 0 }
+    }
+
+    fun stop() {
+        player?.let { runCatching { it.stop() }; it.release() }
+        player = null
+        playingId = null
+        positionMs = 0
+    }
+
+    internal fun tick() { player?.let { p -> runCatching { positionMs = p.currentPosition.toLong() } } }
+}
+
+@Composable
+fun rememberIdeaPlayer(): IdeaPlayer {
+    val player = remember { IdeaPlayer() }
+    DisposableEffect(Unit) { onDispose { player.stop() } }
+    LaunchedEffect(player.playingId) {
+        while (player.playingId != null) { player.tick(); delay(100) }
+    }
+    return player
+}

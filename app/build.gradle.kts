@@ -14,8 +14,8 @@ android {
         applicationId = "com.todowidget"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "4.0"
+        versionCode = 5
+        versionName = "5.0"
     }
 
     buildTypes {
@@ -38,6 +38,11 @@ android {
     buildFeatures {
         compose = true
     }
+}
+
+ksp {
+    // Exported Room schemas: used to check every migration's SQL matches what Room expects.
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {

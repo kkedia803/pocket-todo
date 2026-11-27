@@ -93,7 +93,13 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
+import com.todowidget.data.Idea
+import com.todowidget.data.IdeaRepository
 import com.todowidget.data.Priority
+import com.todowidget.ideas.IdeaActions
+import com.todowidget.ideas.IdeasContent
+import com.todowidget.ideas.RecordIdeaActivity
+import com.todowidget.ui.theme.AppIcons
 import com.todowidget.data.Reminders
 import com.todowidget.data.Task
 import com.todowidget.data.TaskLists
@@ -183,7 +189,8 @@ class HomeActions(
     val settings: () -> Unit = {},
 )
 
-private val tabTitles = listOf("Today", "Upcoming", "Someday", "Done")
+private val tabTitles = listOf("Today", "Upcoming", "Someday", "Done", "Ideas")
+private const val IDEAS_TAB = 4
 
 // ============================================================================= home
 
@@ -193,6 +200,17 @@ private fun HomeScreen(onSettings: () -> Unit) {
     val repo = remember { TaskRepository.get(context) }
     val scope = rememberCoroutineScope()
     val all by remember { repo.observeAll() }.collectAsState(initial = emptyList())
+    val ideaRepo = remember { IdeaRepository.get(context) }
+    val ideas by remember { ideaRepo.observeAll() }.collectAsState(initial = emptyList())
+    val ideaActions = remember {
+        IdeaActions(
+            addText = { t -> scope.launch { ideaRepo.addText(t) } },
+            record = { context.startActivity(Intent(context, RecordIdeaActivity::class.java)) },
+            update = { id, t -> scope.launch { ideaRepo.updateText(id, t) } },
+            delete = { idea -> scope.launch { ideaRepo.delete(idea) } },
+            audioFile = { idea -> ideaRepo.audioFile(idea) },
+        )
+    }
     val askNotifications = rememberNotificationPermission()
     LaunchedEffect(Unit) { askNotifications() }
     val actions = remember {
@@ -207,16 +225,23 @@ private fun HomeScreen(onSettings: () -> Unit) {
             settings = onSettings,
         )
     }
-    LiquidHome(all, notificationsOff = !Notifier.canPost(context), actions = actions)
+    LiquidHome(all, notificationsOff = !Notifier.canPost(context), actions = actions, ideas = ideas, ideaActions = ideaActions)
 }
 
 @Composable
-fun LiquidHome(all: List<Task>, notificationsOff: Boolean, actions: HomeActions, initialTab: Int = 0) {
+fun LiquidHome(
+    all: List<Task>,
+    notificationsOff: Boolean,
+    actions: HomeActions,
+    initialTab: Int = 0,
+    ideas: List<Idea> = emptyList(),
+    ideaActions: IdeaActions = IdeaActions(),
+) {
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     val today = LocalDate.now()
     val open = remember(all, today) { TaskLists.openToday(all, today) }
     LiquidScaffold(
-        content = { HomeContent(all, tab, notificationsOff, actions) },
+        content = { HomeContent(all, tab, notificationsOff, actions, ideas, ideaActions) },
         controls = {
             // Top-right floating buttons
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 10.dp, end = 16.dp), horizontalArrangement = Arrangement.End) {
@@ -233,17 +258,22 @@ fun LiquidHome(all: List<Task>, notificationsOff: Boolean, actions: HomeActions,
                             LiquidTab("Upcoming", Icons.Filled.DateRange),
                             LiquidTab("Someday", Icons.Filled.Star),
                             LiquidTab("Done", Icons.Filled.Done),
+                            LiquidTab("Ideas", AppIcons.Lightbulb),
                         ),
                         selected = tab,
                         onSelect = { tab = it },
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(10.dp))
+                    // On the Ideas tab the floating button records a voice idea; elsewhere it adds a task.
+                    val ideasTab = tab == IDEAS_TAB
                     LiquidIconButton(
-                        Icons.Filled.Add, "New task", size = 64.dp,
+                        if (ideasTab) AppIcons.Mic else Icons.Filled.Add,
+                        if (ideasTab) "Record an idea" else "New task",
+                        size = 64.dp,
                         tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.78f),
                         iconTint = MaterialTheme.colorScheme.onPrimary,
-                        onClick = actions.add,
+                        onClick = if (ideasTab) ideaActions.record else actions.add,
                     )
                 }
             }
@@ -252,7 +282,7 @@ fun LiquidHome(all: List<Task>, notificationsOff: Boolean, actions: HomeActions,
 }
 
 @Composable
-private fun HomeContent(all: List<Task>, tab: Int, notificationsOff: Boolean, actions: HomeActions) {
+private fun HomeContent(all: List<Task>, tab: Int, notificationsOff: Boolean, actions: HomeActions, ideas: List<Idea>, ideaActions: IdeaActions) {
     val context = LocalContext.current
     var showDone by rememberSaveable { mutableStateOf(false) }
     val today = LocalDate.now()
@@ -287,6 +317,11 @@ private fun HomeContent(all: List<Task>, tab: Int, notificationsOff: Boolean, ac
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(tabTitles[tab], fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
+        }
+
+        if (tab == IDEAS_TAB) {
+            IdeasContent(ideas, ideaActions)
+            return@Column
         }
 
         if (tab == 0) {

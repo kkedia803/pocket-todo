@@ -40,6 +40,22 @@
         </LinearLayout>
 
         <FrameLayout
+            android:id="@+id/record"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="6dp"
+            android:contentDescription="@string/record_idea">
+
+            <ImageView
+                android:id="@+id/record_icon"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/wg_mic_m" />
+        </FrameLayout>
+
+        <FrameLayout
             android:id="@+id/add"
             android:layout_width="36dp"
             android:layout_height="36dp"
