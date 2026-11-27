@@ -12,8 +12,10 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -23,13 +25,38 @@ import com.todowidget.data.Priority
 
 private val Brand = Color(0xFF4F46B8)
 
-/** Day / night priority colours, the same as the widget's. */
-private val priorityDay = listOf(Color(0xFF8A8794), Color(0xFF2F6FDE), Color(0xFFB7791F), Color(0xFFD9480F))
-private val priorityNight = listOf(Color(0xFF8F8A99), Color(0xFF7FAEFF), Color(0xFFF2C14E), Color(0xFFFF8A5C))
+/**
+ * The calm look: standard Material 3 surfaces (wallpaper-themed on Android 12+), neutral text,
+ * and colour only where it means something. Priority: red = high, amber = medium, else neutral.
+ * Due soon = amber text, overdue / carried over = red text.
+ */
+object Calm {
+    private val ringDay = listOf(Color(0xFF8A8794), Color(0xFF8A8794), Color(0xFFB7791F), Color(0xFFC2410C))
+    private val ringNight = listOf(Color(0xFFA39EAD), Color(0xFFA39EAD), Color(0xFFF2C14E), Color(0xFFFFB59A))
+
+    @Composable fun ring(priority: Int): Color =
+        (if (isSystemInDarkTheme()) ringNight else ringDay)[priority.coerceIn(0, 3)]
+
+    /** Text colour for "due soon". */
+    @Composable fun amber(): Color = if (isSystemInDarkTheme()) Color(0xFFFFD08A) else Color(0xFF8A4B00)
+
+    @Composable fun divider(): Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+
+    /** Flat page colour (rows sit directly on it). */
+    @Composable fun card(): Color = MaterialTheme.colorScheme.surface
+
+    /** Input and chip backgrounds inside sheets. */
+    @Composable fun fill(strong: Boolean = false): Color =
+        if (strong) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHigh
+
+    @Composable fun border(): Brush = SolidColor(MaterialTheme.colorScheme.outlineVariant)
+
+    /** Thumb of a segmented control. */
+    @Composable fun selected(): Color = MaterialTheme.colorScheme.surface
+}
 
 @Composable
-fun priorityColor(priority: Int): Color =
-    (if (isSystemInDarkTheme()) priorityNight else priorityDay)[priority.coerceIn(0, 3)]
+fun priorityColor(priority: Int): Color = Calm.ring(priority)
 
 /** The checkbox ring: colour + thickness show priority; filled with a tick when done. */
 @Composable
@@ -39,7 +66,7 @@ fun PriorityRing(priority: Int, done: Boolean, size: Dp) {
     val tick = MaterialTheme.colorScheme.onPrimary
     Canvas(Modifier.size(size)) {
         val w = this.size.minDimension
-        val stroke = w * when (priority) { Priority.HIGH -> 0.15f; Priority.MEDIUM -> 0.12f; else -> 0.09f }
+        val stroke = w * when (priority) { Priority.HIGH -> 0.14f; Priority.MEDIUM -> 0.11f; else -> 0.09f }
         if (done) {
             drawCircle(fill, radius = w / 2)
             val p = Path().apply {
@@ -57,10 +84,10 @@ fun TodoTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val context = LocalContext.current
     val scheme = when {
-        // Material You: follows the OxygenOS wallpaper palette on Android 12+.
+        // Material You: follows the wallpaper palette on Android 12+.
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> darkColorScheme(primary = Color(0xFFC4BDFF))
+        dark -> darkColorScheme(primary = Color(0xFFCFBCFF))
         else -> lightColorScheme(primary = Brand)
     }
     MaterialTheme(colorScheme = scheme, content = content)

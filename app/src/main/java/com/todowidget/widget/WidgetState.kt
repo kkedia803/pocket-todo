@@ -3,15 +3,8 @@ package com.todowidget.widget
 import android.content.Context
 import com.todowidget.data.TaskFilter
 
-/** How the widget looks. Chosen in the app's settings, applies to every widget. See [WidgetLook]. */
-enum class WidgetStyle(val label: String) {
-    GLASS("Liquid"),
-    FROSTED("Frosted"),
-    SOLID("Solid"),
-}
-
 /**
- * Per-widget UI state (selected tab, page, completed section open) plus the global style.
+ * Per-widget UI state (selected tab, page, completed section open).
  * Plain SharedPreferences: synchronous, a few microseconds per read, no extra libraries.
  */
 object WidgetState {
@@ -37,13 +30,6 @@ object WidgetState {
     fun toggleShowDone(context: Context, id: Int) {
         val p = prefs(context)
         p.edit().putBoolean("done_$id", !p.getBoolean("done_$id", false)).apply()
-    }
-
-    fun style(context: Context): WidgetStyle =
-        WidgetStyle.entries.getOrElse(prefs(context).getInt("style", 0)) { WidgetStyle.GLASS }
-
-    fun setStyle(context: Context, style: WidgetStyle) {
-        prefs(context).edit().putInt("style", style.ordinal).apply()
     }
 
     fun remove(context: Context, id: Int) {

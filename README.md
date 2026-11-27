@@ -7,6 +7,19 @@ See **[docs/APPROACH.md](docs/APPROACH.md)** for the feature research, behaviour
 
 ## Features
 
+**v6: calm redesign.** Researched against Things 3, Linear, Notion, TickTick and Android's widget
+guidelines, and applied to the widget, the app, the sheets and the recorder (design:
+https://claude.ai/artifact/JK3oRapCFsuCVoPieSGfxy):
+- **Colour means something.** Red ring = high priority, amber ring = medium, amber text = due soon,
+  red text = overdue or carried over. Everything else is neutral, with one accent for the main action.
+- **The widget is an opaque surface** in your phone's theme colours (Material You), with text tabs
+  (Today / Upcoming / Someday) underlined, flat rows, and a tonal mic next to the accent **+**.
+  It reads on any wallpaper and follows dark mode.
+- **The app uses standard Material 3:** large title, flat rows, a navigation bar with four
+  destinations (**Today, Upcoming, Someday, Ideas**) and an extended **New task / Record** button.
+  The old Done tab is now a **Completed · n** row (with **All completed** for the 30-day history).
+- The glass effect was removed. It is in git history (commit `bad8ff7`) if you ever want it back.
+
 **v5: Idea mode.** A separate **Ideas** section for thoughts that aren't tasks:
 - **Type an idea** in the "Write an idea…" box at the top of the Ideas tab.
 - **Record a voice idea** with the mic, which replaces the + button on the Ideas tab. The
@@ -18,7 +31,7 @@ See **[docs/APPROACH.md](docs/APPROACH.md)** for the feature research, behaviour
 - **Private:** audio stays in the app's private storage on the phone (about 0.5 MB per minute).
   Pressing Home mid-recording saves what you said rather than losing it.
 
-**v4: Liquid Glass.** It follows Apple's Liquid Glass model, not generic "glassmorphism":
+**(Superseded by v6) v4: Liquid Glass.** It follows Apple's Liquid Glass model, not generic "glassmorphism":
 - **The content is solid**: lists and cards.
 - **The controls float above it as Liquid Glass**: a capsule tab bar, round buttons and sheets.
 - **The glass is clear and bends the content behind it at its edges** (a GPU shader, Android 13+).

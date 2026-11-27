@@ -122,6 +122,17 @@ object TaskLists {
     }
 
     /**
+     * Highlighted line for an open task with a due time: "11:00 AM · in 35 min" (due within the hour)
+     * or "Overdue · 9:00 AM". Second = true when overdue. Null when nothing is worth highlighting.
+     */
+    fun dueLine(task: Task, nowMillis: Long, use24h: Boolean = false): Pair<String, Boolean>? {
+        val minutes = task.dueMinutes ?: return null
+        if (task.status != TaskStatus.ACTIVE) return null
+        if (isOverdue(task, nowMillis)) return "Overdue · " + timeLabel(minutes, use24h) to true
+        return dueSoonLabel(task, nowMillis, use24h)?.let { it to false }
+    }
+
+    /**
      * Secondary line for a task row, e.g. "6:00 PM · Tomorrow · Carried over 2 days · Weekly".
      * The due-soon chip is shown separately, so [skipTime] drops the time from this line.
      */

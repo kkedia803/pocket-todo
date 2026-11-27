@@ -51,8 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.todowidget.data.Idea
 import com.todowidget.data.IdeaLists
 import com.todowidget.ui.theme.AppIcons
-import com.todowidget.ui.theme.Glass
-import com.todowidget.ui.theme.contentCard
+import com.todowidget.ui.theme.Calm
 import kotlinx.coroutines.delay
 import java.io.File
 import java.time.Instant
@@ -78,7 +77,7 @@ fun IdeasContent(ideas: List<Idea>, actions: IdeaActions) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Composer(actions.addText)
         if (ideas.isEmpty()) {
-            Column(Modifier.fillMaxWidth().contentCard().padding(vertical = 32.dp, horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(AppIcons.Lightbulb, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
                 Spacer(Modifier.height(8.dp))
                 Text("No ideas yet", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
@@ -90,13 +89,14 @@ fun IdeasContent(ideas: List<Idea>, actions: IdeaActions) {
             }
         } else {
             IdeaLists.byDay(ideas, today).forEach { (label, dayIdeas) ->
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
-                        color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp))
-                    Column(Modifier.fillMaxWidth().contentCard().animateContentSize()) {
+                Column {
+                    Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
+                        color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 6.dp))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Calm.divider()))
+                    Column(Modifier.fillMaxWidth().animateContentSize()) {
                         dayIdeas.forEachIndexed { i, idea ->
                             key(idea.id) {
-                                if (i > 0) Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(1.dp).background(Glass.divider()))
+                                if (i > 0) Box(Modifier.padding(start = 4.dp).fillMaxWidth().height(1.dp).background(Calm.divider()))
                                 IdeaRow(idea, player, actions) { editing = idea }
                             }
                         }
@@ -120,8 +120,8 @@ fun IdeasContent(ideas: List<Idea>, actions: IdeaActions) {
 @Composable
 private fun Composer(onAdd: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
-    Row(Modifier.fillMaxWidth().contentCard(RoundedCornerShape(24.dp)).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+        .padding(start = 20.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f).padding(vertical = 10.dp)) {
             if (text.isEmpty()) Text("Write an idea…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
             BasicTextField(
@@ -135,7 +135,7 @@ private fun Composer(onAdd: (String) -> Unit) {
         val enabled = text.isNotBlank()
         Box(
             Modifier.size(44.dp).clip(CircleShape)
-                .background(if (enabled) MaterialTheme.colorScheme.primary else Glass.divider())
+                .background(if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest)
                 .clickable(enabled = enabled) { onAdd(text); text = "" },
             contentAlignment = Alignment.Center,
         ) {
@@ -152,7 +152,7 @@ private fun IdeaRow(idea: Idea, player: IdeaPlayer, actions: IdeaActions, onEdit
         Instant.ofEpochMilli(idea.createdAt).atZone(ZoneId.systemDefault()).toLocalTime()
             .format(DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a"))
     }
-    Row(Modifier.fillMaxWidth().clickable(onClick = onEdit).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onEdit).padding(horizontal = 4.dp, vertical = 14.dp), verticalAlignment = Alignment.Top) {
         if (idea.isVoice) {
             val playing = player.playingId == idea.id
             Box(
@@ -166,9 +166,7 @@ private fun IdeaRow(idea: Idea, player: IdeaPlayer, actions: IdeaActions, onEdit
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 val progress = if (playing && idea.durationMs > 0) (player.positionMs.toFloat() / idea.durationMs).coerceIn(0f, 1f) else 0f
-                Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Glass.divider())) {
-                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.primary))
-                }
+                Waveform(idea.id, progress)
                 Row(Modifier.padding(top = 6.dp)) {
                     Text(
                         if (playing) "${IdeaLists.duration(player.positionMs)} / ${IdeaLists.duration(idea.durationMs)}"
@@ -184,13 +182,27 @@ private fun IdeaRow(idea: Idea, player: IdeaPlayer, actions: IdeaActions, onEdit
                 }
             }
         } else {
-            Icon(AppIcons.Lightbulb, null, tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f), modifier = Modifier.padding(top = 2.dp).size(20.dp))
-            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(idea.text, fontSize = 16.sp)
                 Spacer(Modifier.height(4.dp))
                 Text(time, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+    }
+}
+
+/** A static, decorative waveform (shape derived from the idea's id); the played part takes the accent colour. */
+@Composable
+private fun Waveform(seed: Long, progress: Float) {
+    val bars = remember(seed) {
+        val r = java.util.Random(seed * 7919 + 13)
+        List(30) { 6 + (r.nextFloat() * r.nextFloat() * 22).toInt() }
+    }
+    val on = MaterialTheme.colorScheme.primary
+    val off = MaterialTheme.colorScheme.outlineVariant
+    Row(Modifier.fillMaxWidth().height(28.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+        bars.forEachIndexed { i, h ->
+            Box(Modifier.weight(1f).height(h.dp).clip(RoundedCornerShape(2.dp)).background(if (i < progress * bars.size) on else off))
         }
     }
 }

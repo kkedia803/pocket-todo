@@ -17,12 +17,12 @@ sealed interface WItem {
  * allows one shared click template, which is what made taps slow before).
  */
 object WidgetPaging {
-    const val SECTION_DP = 26
-    const val ROW_DP = 48          // minimum row height (ring touch target)
-    private const val PAD_DP = 12  // body padding top + bottom
-    private const val LINE_DP = 20 // one line of 15sp title
-    private const val META_DP = 17 // 12sp meta line
-    private const val CHIP_DP = 20 // due-soon / overdue chip incl. margin
+    const val SECTION_DP = 32
+    const val ROW_DP = 56          // minimum row height (ring touch target)
+    private const val PAD_DP = 16  // body padding top + bottom
+    private const val LINE_DP = 22 // one line of 16sp title
+    private const val META_DP = 19 // 13sp meta line incl. margin
+    private const val CHIP_DP = 19 // due-soon / overdue line incl. margin
     private const val DIVIDER_DP = 1
 
     /** What a row shows besides its title. */

@@ -3,8 +3,8 @@
     android:id="@+id/more"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:gravity="center"
-    android:paddingTop="2dp"
-    android:textColor="@color/w_glass_on_variant"
+    android:paddingStart="12dp"
+    android:paddingTop="4dp"
+    android:textColor="@color/c_dim"
     android:textSize="12sp"
     android:textStyle="bold" />

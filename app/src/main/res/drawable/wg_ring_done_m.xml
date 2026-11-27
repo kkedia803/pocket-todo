@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- White mask; tinted at runtime with ImageView.setColorFilter to suit the wallpaper. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp"
-    android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
-        android:pathData="M12,2a10,10 0 1,0 0.001,0z M10.3,16.6 L6.2,12.5 L7.6,11.1 L10.3,13.8 L16.4,7.7 L17.8,9.1z" />
-</vector>

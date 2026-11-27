@@ -68,9 +68,8 @@ import com.todowidget.data.IdeaRepository
 import com.todowidget.ui.PillButton
 import com.todowidget.ui.Scrim
 import com.todowidget.ui.Sheet
-import com.todowidget.ui.enableBlurBehind
 import com.todowidget.ui.theme.AppIcons
-import com.todowidget.ui.theme.Glass
+import com.todowidget.ui.theme.Calm
 import com.todowidget.ui.theme.TodoTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -107,12 +106,11 @@ class RecordIdeaActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val blur = enableBlurBehind()
         recorder = IdeaRecorder(this)
         if (intent.getBooleanExtra(EXTRA_TYPE, false)) ui.phase = RecPhase.TYPING
         setContent {
             TodoTheme {
-                Scrim(blur = blur, onDismiss = ::onOutsideTap) {
+                Scrim(onDismiss = ::onOutsideTap) {
                     RecorderSheet(
                         ui,
                         onStop = ::stopAndSave,
@@ -267,14 +265,14 @@ private fun Recording(ui: RecorderUiState, onStop: () -> Unit, onCancel: () -> U
         LevelMeter(ui.levels)
         Spacer(Modifier.height(22.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-            RoundGlassButton("Discard", onCancel) { Icon(Icons.Filled.Close, null, Modifier.size(22.dp)) }
+            RoundTonalButton("Discard", onCancel) { Icon(Icons.Filled.Close, null, Modifier.size(22.dp)) }
             // Big stop = save.
             Box(
                 Modifier.size(78.dp).shadow(14.dp, CircleShape, ambientColor = Color(0xFFE5383B), spotColor = Color(0xFFE5383B))
                     .clip(CircleShape).background(Color(0xFFE5383B)).clickable(onClick = onStop),
                 contentAlignment = Alignment.Center,
             ) { Icon(AppIcons.Stop, "Stop and save", tint = Color.White, modifier = Modifier.size(34.dp)) }
-            RoundGlassButton("Type", onTypeInstead) { Text("Aa", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+            RoundTonalButton("Type", onTypeInstead) { Text("Aa", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
         }
         Spacer(Modifier.height(12.dp))
         Text("Tap stop to save. Saved to Ideas in the app.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -295,10 +293,10 @@ private fun LevelMeter(levels: List<Float>) {
 }
 
 @Composable
-private fun RoundGlassButton(label: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun RoundTonalButton(label: String, onClick: () -> Unit, content: @Composable () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.size(56.dp).clip(CircleShape).background(Glass.fill(strong = true)).clickable(onClick = onClick),
+            Modifier.size(56.dp).clip(CircleShape).background(Calm.fill(strong = true)).clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) { content() }
         Spacer(Modifier.height(4.dp))
@@ -348,7 +346,7 @@ private fun Typing(onSave: (String) -> Unit, onCancel: () -> Unit) {
             Text("New idea", fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(12.dp))
-        Box(Modifier.fillMaxWidth().heightIn(min = 110.dp).clip(RoundedCornerShape(22.dp)).background(Glass.fill(strong = true)).padding(16.dp)) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 110.dp).clip(RoundedCornerShape(22.dp)).background(Calm.fill(strong = true)).padding(16.dp)) {
             if (text.isEmpty()) Text("What's the idea?", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
             BasicTextField(
                 value = text, onValueChange = { text = it },

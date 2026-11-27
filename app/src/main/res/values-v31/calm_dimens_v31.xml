@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The launcher's own widget corner radius, so the widget matches the other widgets. -->
+    <dimen name="calm_radius">@android:dimen/system_app_widget_background_radius</dimen>
+</resources>

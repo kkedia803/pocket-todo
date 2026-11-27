@@ -226,6 +226,29 @@ widget gets a record button only; ideas are never listed on the widget.
 Possible next steps: on-device transcription (Android `SpeechRecognizer`), "turn into task",
 search, and tags.
 
+## 9. v6: calm redesign (replaces the glass look)
+
+Why: liquid glass looked impressive but is wrong for a utility. A translucent widget over a busy
+wallpaper is the least legible option (Android treats low-contrast text as the lowest widget
+quality tier), and a task list gains nothing from refraction.
+
+Research (Things 3, Linear, Notion, TickTick, Android widget guidelines) converged on:
+1. **Colour only for meaning** (Things 3 is about 95% neutral).
+2. **Chrome recedes, content advances** (Linear: "don't compete for attention you haven't earned").
+3. **Restraint over novelty** (Notion).
+4. **A plain, fast widget** is what people praise (TickTick).
+5. **System theming, contrast and the system corner radius** (Android widget guidelines).
+
+| Area | Change |
+|---|---|
+| Colour | Priority: red ring = high, amber = medium, else neutral. Amber text = due soon. Red text = overdue / carried over. One accent (Material You). |
+| Widget | Solid surface (`wg_bg`, system radius on 12+), text tabs with an underline, flat rows with hairlines, tonal mic + accent add. Progress ring and pills removed ("4 left" replaces the ring). All colours are resources (`c_*`) with Material You overrides in `values-v31`. |
+| App | Standard M3: large title, flat list, `NavigationBar` (Today, Upcoming, Someday, Ideas), extended FAB (New task / Record). |
+| Done | Moved out of the tab bar into a "Completed · n" row, with an "All completed" screen (30 days, reopen, clear). |
+| Sheets | Plain modal bottom sheets over a dim scrim; underlined title field; outlined chips; tonal selection. No blur. |
+| Ideas | Flat day-grouped rows, a static waveform per voice note (played part in the accent colour), no decoration icons. |
+| Removed | `Glass.kt`, `LiquidGlass.kt`, the widget 9-patches, the wallpaper-adaptive ink code, the widget style picker. All in git history (commit `bad8ff7`). |
+
 ## 5. Roadmap: what else is worth adding
 
 Ranked by value for a daily todo widget:

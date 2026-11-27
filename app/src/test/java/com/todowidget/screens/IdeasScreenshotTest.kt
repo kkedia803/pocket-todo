@@ -14,7 +14,7 @@ import com.todowidget.ideas.RecPhase
 import com.todowidget.ideas.RecorderSheet
 import com.todowidget.ideas.RecorderUiState
 import com.todowidget.ui.HomeActions
-import com.todowidget.ui.LiquidHome
+import com.todowidget.ui.CalmHome
 import com.todowidget.ui.theme.TodoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -32,11 +32,11 @@ class IdeasScreenshotTest {
     )
 
     @Test fun ideasTab() = paparazzi.snapshot {
-        TodoTheme { LiquidHome(emptyList(), notificationsOff = false, actions = HomeActions(), initialTab = 4, ideas = ideas) }
+        TodoTheme { CalmHome(emptyList(), notificationsOff = false, actions = HomeActions(), initialTab = 3, ideas = ideas) }
     }
 
     @Test fun ideasEmpty() = paparazzi.snapshot {
-        TodoTheme { LiquidHome(emptyList(), notificationsOff = false, actions = HomeActions(), initialTab = 4) }
+        TodoTheme { CalmHome(emptyList(), notificationsOff = false, actions = HomeActions(), initialTab = 3) }
     }
 
     @Test fun recorder() = paparazzi.snapshot {

@@ -3,24 +3,26 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/wg_bg_glass"
-    android:paddingStart="12dp"
+    android:background="@drawable/wg_bg"
+    android:paddingStart="6dp"
     android:paddingTop="14dp"
-    android:paddingEnd="12dp"
-    android:paddingBottom="6dp">
+    android:paddingEnd="6dp"
+    android:paddingBottom="4dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- Header -->
+        <!-- Header: title + subtitle, mic (tonal), add (accent) -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="44dp"
+            android:layout_height="48dp"
+            android:baselineAligned="false"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-        android:baselineAligned="false">
+            android:paddingStart="12dp"
+            android:paddingEnd="8dp">
 
             <LinearLayout
                 android:id="@+id/header_open"
@@ -28,93 +30,49 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:gravity="center_vertical"
-                android:orientation="horizontal"
-        android:baselineAligned="false">
+                android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/day"
+                    android:id="@+id/title"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:includeFontPadding="false"
-                    android:textColor="@color/w_accent"
-                    android:textSize="38sp"
+                    android:maxLines="1"
+                    android:textColor="@color/c_ink"
+                    android:textSize="22sp"
                     android:textStyle="bold" />
 
-                <LinearLayout
+                <TextView
+                    android:id="@+id/subtitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/weekday"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-medium"
-                        android:maxLines="1"
-                        android:textColor="@color/w_glass_on"
-                        android:textSize="15sp" />
-
-                    <TextView
-                        android:id="@+id/subtitle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:maxLines="1"
-                        android:textColor="@color/w_glass_on_variant"
-                        android:textSize="12sp" />
-                </LinearLayout>
+                    android:layout_marginTop="1dp"
+                    android:maxLines="1"
+                    android:textColor="@color/c_dim"
+                    android:textSize="13sp" />
             </LinearLayout>
 
             <FrameLayout
-                android:id="@+id/progress_box"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginEnd="10dp">
+                android:id="@+id/record"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/wg_btn_tonal"
+                android:contentDescription="@string/record_idea">
 
                 <ImageView
-                    android:id="@+id/progress_track"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/wg_progress_track_m" />
-
-                <ImageView
-                    android:id="@+id/progress_arc"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:importantForAccessibility="no" />
-
-                <TextView
-                    android:id="@+id/progress_pct"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:gravity="center"
-                    android:textColor="@color/w_accent"
-                    android:textSize="10sp"
-                    android:textStyle="bold" />
+                    android:src="@drawable/wg_mic" />
             </FrameLayout>
 
             <FrameLayout
-            android:id="@+id/record"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginEnd="8dp"
-            android:contentDescription="@string/record_idea">
-
-            <ImageView
-                android:id="@+id/record_icon"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:layout_gravity="center"
-                android:importantForAccessibility="no"
-                android:src="@drawable/wg_mic_m" />
-        </FrameLayout>
-
-        <FrameLayout
                 android:id="@+id/add"
                 android:layout_width="44dp"
                 android:layout_height="44dp"
-                android:background="@drawable/wg_add_liquid"
+                android:background="@drawable/wg_btn_accent"
                 android:contentDescription="@string/add_task">
 
                 <ImageView
@@ -126,85 +84,88 @@
             </FrameLayout>
         </LinearLayout>
 
-        <!-- Segmented tabs -->
+        <!-- Text tabs; the selected one is bold with an underline -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:id="@+id/tabs"
             android:layout_height="40dp"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/wg_seg"
+            android:baselineAligned="false"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
-        android:baselineAligned="false"
-            android:padding="3dp">
+            android:paddingStart="12dp"
+            android:paddingTop="2dp">
 
             <TextView
                 android:id="@+id/tab_today"
-                android:layout_width="0dp"
+                android:layout_width="wrap_content"
                 android:layout_height="match_parent"
-                android:layout_weight="1"
+                android:layout_marginEnd="22dp"
                 android:gravity="center"
                 android:maxLines="1"
-                android:textColor="@color/w_glass_on"
-                android:textSize="13sp" />
+                android:textColor="@color/c_dim"
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/tab_upcoming"
-                android:layout_width="0dp"
+                android:layout_width="wrap_content"
                 android:layout_height="match_parent"
-                android:layout_weight="1"
+                android:layout_marginEnd="22dp"
                 android:gravity="center"
                 android:maxLines="1"
-                android:textColor="@color/w_glass_on"
-                android:textSize="13sp" />
+                android:textColor="@color/c_dim"
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/tab_someday"
-                android:layout_width="0dp"
+                android:layout_width="wrap_content"
                 android:layout_height="match_parent"
-                android:layout_weight="1"
                 android:gravity="center"
                 android:maxLines="1"
-                android:textColor="@color/w_glass_on"
-                android:textSize="13sp" />
+                android:textColor="@color/c_dim"
+                android:textSize="14sp" />
         </LinearLayout>
+
+        <!-- ImageView (not View): RemoteViews only inflate whitelisted classes -->
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:background="@color/c_hair"
+            android:importantForAccessibility="no" />
 
         <!-- Rows are added here in code, one page at a time -->
         <LinearLayout
             android:id="@+id/list"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_marginTop="10dp"
             android:layout_weight="1"
-            android:background="@drawable/wg_card"
-            android:orientation="vertical"
-            android:paddingTop="2dp"
-            android:paddingBottom="2dp" />
+            android:orientation="vertical" />
 
-        <!-- Footer: completed toggle + pager -->
         <LinearLayout
             android:id="@+id/footer"
             android:layout_width="match_parent"
-            android:layout_height="40dp"
+            android:layout_height="44dp"
+            android:baselineAligned="false"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-        android:baselineAligned="false">
+            android:paddingStart="12dp"
+            android:paddingEnd="8dp">
 
             <LinearLayout
                 android:id="@+id/completed"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
+                android:baselineAligned="false"
                 android:gravity="center_vertical"
-                android:orientation="horizontal"
-        android:baselineAligned="false"
-                android:paddingStart="4dp">
+                android:orientation="horizontal">
 
                 <ImageView
                     android:id="@+id/completed_icon"
                     android:layout_width="16dp"
                     android:layout_height="16dp"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/wg_chevron_down_m" />
+                    android:src="@drawable/wg_chevron_down" />
 
                 <TextView
                     android:id="@+id/completed_text"
@@ -212,7 +173,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:fontFamily="sans-serif-medium"
-                    android:textColor="@color/w_glass_on_variant"
+                    android:textColor="@color/c_dim"
                     android:textSize="13sp" />
             </LinearLayout>
 
@@ -220,37 +181,35 @@
                 android:id="@+id/pager"
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"
+                android:baselineAligned="false"
                 android:gravity="center_vertical"
-                android:orientation="horizontal"
-        android:baselineAligned="false">
+                android:orientation="horizontal">
 
                 <ImageView
                     android:id="@+id/prev"
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
-                    android:background="@drawable/wg_pager"
-                    android:contentDescription="Previous page"
-                    android:padding="9dp"
-                    android:src="@drawable/wg_prev_m" />
+                    android:layout_width="40dp"
+                    android:layout_height="44dp"
+                    android:contentDescription="@string/previous_page"
+                    android:padding="11dp"
+                    android:src="@drawable/wg_prev" />
 
                 <TextView
                     android:id="@+id/page"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:minWidth="40dp"
+                    android:minWidth="30dp"
                     android:gravity="center"
-                    android:textColor="@color/w_glass_on_variant"
+                    android:textColor="@color/c_dim"
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
                 <ImageView
                     android:id="@+id/next"
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
-                    android:background="@drawable/wg_pager"
-                    android:contentDescription="Next page"
-                    android:padding="9dp"
-                    android:src="@drawable/wg_next_m" />
+                    android:layout_width="40dp"
+                    android:layout_height="44dp"
+                    android:contentDescription="@string/next_page"
+                    android:padding="11dp"
+                    android:src="@drawable/wg_next" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

@@ -15,13 +15,13 @@ class WidgetPagingTest {
 
     @Test fun everythingFitsOnOnePage() {
         val items = (1..4L).map { WItem.Row(Task(id = it, title = "T$it", date = d)) }
-        val pages = WidgetPaging.paginate(items, budgetDp = 4 * 49, widthDp = 360, extras = plain)
+        val pages = WidgetPaging.paginate(items, budgetDp = 4 * 57, widthDp = 360, extras = plain)
         assertEquals(1, pages.size)
     }
 
     @Test fun overflowGoesToNextPageAndDividersReset() {
         val items = (1..5L).map { WItem.Row(Task(id = it, title = "T$it", date = d)) }
-        val pages = WidgetPaging.paginate(items, budgetDp = 3 * 49, widthDp = 360, extras = plain)
+        val pages = WidgetPaging.paginate(items, budgetDp = 3 * 57, widthDp = 360, extras = plain)
         assertEquals(listOf(3, 2), pages.map { it.size })
         assertFalse((pages[1][0] as WItem.Row).divider)
         assertTrue((pages[1][1] as WItem.Row).divider)
@@ -34,7 +34,7 @@ class WidgetPagingTest {
             WItem.Row(Task(id = 2, title = "b", date = d + 2)),
         )
         // Room for the first row + the header, but not the row under it.
-        val pages = WidgetPaging.paginate(items, budgetDp = 49 + 26 + 10, widthDp = 360, extras = plain)
+        val pages = WidgetPaging.paginate(items, budgetDp = 57 + 32 + 10, widthDp = 360, extras = plain)
         assertEquals(2, pages.size)
         assertTrue(pages[1][0] is WItem.Section)
     }

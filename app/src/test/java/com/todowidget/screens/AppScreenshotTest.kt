@@ -8,7 +8,7 @@ import com.todowidget.data.Recurrence
 import com.todowidget.data.Task
 import com.todowidget.data.TaskStatus
 import com.todowidget.ui.HomeActions
-import com.todowidget.ui.LiquidHome
+import com.todowidget.ui.CalmHome
 import com.todowidget.ui.theme.TodoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -28,7 +28,7 @@ class AppScreenshotTest {
     @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5, maxPercentDifference = 1.0)
 
     @Test fun home() = paparazzi.snapshot {
-        TodoTheme { LiquidHome(sample, notificationsOff = false, actions = HomeActions()) }
+        TodoTheme { CalmHome(sample, notificationsOff = false, actions = HomeActions()) }
     }
 }
 
@@ -36,6 +36,6 @@ class AppDarkScreenshotTest {
     @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(nightMode = NightMode.NIGHT), maxPercentDifference = 1.0)
 
     @Test fun homeDark() = paparazzi.snapshot {
-        TodoTheme { LiquidHome(sample, notificationsOff = true, actions = HomeActions()) }
+        TodoTheme { CalmHome(sample, notificationsOff = true, actions = HomeActions()) }
     }
 }

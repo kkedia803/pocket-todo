@@ -11,8 +11,8 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:fontFamily="sans-serif-medium"
-        android:textColor="@color/w_glass_on"
-        android:textSize="15sp" />
+        android:textColor="@color/c_ink"
+        android:textSize="16sp" />
 
     <TextView
         android:id="@+id/empty_hint"
@@ -20,6 +20,6 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:gravity="center"
-        android:textColor="@color/w_glass_on_variant"
-        android:textSize="12sp" />
+        android:textColor="@color/c_dim"
+        android:textSize="13sp" />
 </LinearLayout>

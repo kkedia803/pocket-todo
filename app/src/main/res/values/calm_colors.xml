@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="c_surface">#F4F2F8</color>
+    <color name="c_ink">#1C1B20</color>
+    <color name="c_dim">#5F5B68</color>
+    <color name="c_hair">#E4E0EB</color>
+    <color name="c_accent">#4F46B8</color>
+    <color name="c_on_accent">#FFFFFF</color>
+    <color name="c_tonal">#E4E0F0</color>
+    <color name="c_on_tonal">#2A2560</color>
+    <color name="c_ring_high">#C2410C</color>
+    <color name="c_ring_medium">#B7791F</color>
+    <color name="c_ring_none">#8A8794</color>
+    <color name="c_amber">#8A4B00</color>
+    <color name="c_red">#B3261E</color>
+</resources>
