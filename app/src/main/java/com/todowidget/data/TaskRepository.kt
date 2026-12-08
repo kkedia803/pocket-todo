@@ -1,6 +1,7 @@
 package com.todowidget.data
 
 import android.content.Context
+import com.todowidget.media.MediaRepository
 import com.todowidget.notify.ReminderScheduler
 import com.todowidget.widget.WidgetUpdater
 import kotlinx.coroutines.flow.Flow
@@ -13,6 +14,7 @@ import java.time.LocalDate
 class TaskRepository private constructor(private val context: Context) {
 
     private val dao = TodoDatabase.get(context).taskDao()
+    private val media get() = MediaRepository.get(context)
 
     fun observeAll(): Flow<List<Task>> = dao.observeAll()
 
@@ -26,7 +28,12 @@ class TaskRepository private constructor(private val context: Context) {
     suspend fun rollover(today: LocalDate = LocalDate.now()): Int {
         val day = today.toEpochDay()
         val moved = dao.rollover(day)
-        dao.purgeCompletedBefore(day - COMPLETED_RETENTION_DAYS)
+        // Completed tasks are kept for History unless the user chose a limit (Settings).
+        AppSettings.keepCompletedDays(context)?.let { keep ->
+            val cutoff = day - keep
+            dao.completedIdsBefore(cutoff).forEach { media.deleteFor(OwnerType.TASK, it) }
+            dao.purgeCompletedBefore(cutoff)
+        }
         return moved
     }
 
@@ -131,6 +138,8 @@ class TaskRepository private constructor(private val context: Context) {
                     snoozeUntil = null,
                 )
             )
+            // Attachments belong to the task, not to one occurrence: they move to the next one.
+            media.reassign(OwnerType.TASK, t.id, spawned)
         }
         dao.update(
             t.copy(
@@ -147,7 +156,10 @@ class TaskRepository private constructor(private val context: Context) {
         // Undo the next occurrence a recurring task created, if it is still untouched.
         t.spawnedId?.let { sid ->
             val next = dao.getById(sid)
-            if (next != null && next.status == TaskStatus.ACTIVE) dao.deleteById(sid)
+            if (next != null && next.status == TaskStatus.ACTIVE) {
+                media.reassign(OwnerType.TASK, sid, t.id) // bring the attachments back first
+                dao.deleteById(sid)
+            }
         }
         val today = LocalDate.now().toEpochDay()
         dao.update(
@@ -209,11 +221,13 @@ class TaskRepository private constructor(private val context: Context) {
     }
 
     suspend fun delete(id: Long) {
+        media.deleteFor(OwnerType.TASK, id)
         dao.deleteById(id)
         onChanged()
     }
 
     suspend fun clearCompleted() {
+        dao.completedIds().forEach { media.deleteFor(OwnerType.TASK, it) }
         dao.deleteAllCompleted()
         onChanged()
     }
@@ -225,8 +239,6 @@ class TaskRepository private constructor(private val context: Context) {
     }
 
     companion object {
-        private const val COMPLETED_RETENTION_DAYS = 30
-
         @Volatile private var instance: TaskRepository? = null
 
         fun get(context: Context): TaskRepository = instance ?: synchronized(this) {

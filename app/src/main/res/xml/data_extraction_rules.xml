@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: cloud backup and device-to-device transfer. Tasks, ideas and settings travel;
+     photos, video and voice notes go in the app's own Backup file instead (no 25 MB cap). -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="database" path="." />
+        <include domain="sharedpref" path="." />
+        <exclude domain="sharedpref" path="backup_settings.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="." />
+        <include domain="sharedpref" path="." />
+        <include domain="file" path="media/" />
+        <include domain="file" path="ideas/" />
+        <exclude domain="sharedpref" path="backup_settings.xml" />
+    </device-transfer>
+</data-extraction-rules>

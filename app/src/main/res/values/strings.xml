@@ -9,4 +9,5 @@
     <string name="previous_page">Previous page</string>
     <string name="next_page">Next page</string>
     <string name="move_to_tomorrow">Move to tomorrow</string>
+    <string name="share_label">Save to Todo</string>
 </resources>

@@ -7,6 +7,25 @@ See **[docs/APPROACH.md](docs/APPROACH.md)** for the feature research, behaviour
 
 ## Features
 
+**v7: attachments, share-to, history, backup, new logo.** (Plan and the reasoning against it: [docs/V7_PLAN.md](docs/V7_PLAN.md).)
+- **Attach photos, video, audio and files** to tasks and ideas: from the gallery (no permission
+  needed), the camera, a quick audio recording, or any file. They're copied into the app's private
+  storage, sorted into `media/images`, `media/videos`, `media/audio` and `media/files`. Tap to open,
+  long-press to open with another app, share or remove. Tasks with attachments show a 📎 count.
+- **Share to Todo** from any app: share a photo, video, PDF, link or text and choose **Idea** or
+  **Task** (Today / Tomorrow / Someday), edit the text, then save. Several files at once work too.
+- **History** (🕘 at the top of the app, or **History** next to Completed): every task you've
+  finished, with a **GitHub-style calendar** shaded by how many you finished each day, streaks,
+  your best day, and a day-by-day list. Tap a day to filter; tap a ring to reopen a task.
+  Completed tasks are now **kept forever** (⚙ → History to keep 1 year / 90 / 30 days instead).
+- **Backup & restore** (⚙ → Backup): **Back up now** writes one `.zip` with everything (tasks,
+  history, ideas, attachments, voice notes, settings) to any folder or to **Google Drive**.
+  **Automatic daily backup** into a folder you choose keeps the last 7. **Restore** shows what's in
+  the file first, keeps a safety copy of your current data, and can be undone. Android's own cloud
+  backup also covers tasks and settings (media goes in the zip, which has no 25 MB cap).
+- **New logo**: an open ring with the check leaving through its gap. Supports Android 13
+  themed icons, and the same mark is the notification icon.
+
 **v6: calm redesign.** Researched against Things 3, Linear, Notion, TickTick and Android's widget
 guidelines, and applied to the widget, the app, the sheets and the recorder (design:
 https://claude.ai/artifact/JK3oRapCFsuCVoPieSGfxy):
@@ -116,7 +135,11 @@ app/src/main/java/com/todowidget/
 ├── widget/      TodoWidgetReceiver (taps) + WidgetUpdater, WidgetRenderer (RemoteViews), WidgetPaging, WidgetState
 ├── notify/      ReminderPlanner (pure), ReminderScheduler (one "next alarm"), Notifier + actions, settings
 ├── scheduling/  Midnight alarm + boot/time-change receiver
-└── ui/          TaskEditorActivity (quick add + task sheet), MainActivity (+ settings), theme
+├── ideas/       Ideas tab, recorder (widget mic → RecordIdeaActivity)
+├── media/       MediaRepository (private media folders, import, orphan sweep), attachment UI, thumbnails, viewer
+├── share/       ShareActivity ("Save to Todo" from the share sheet)
+├── backup/      BackupFormat (zip + JSON, pure), BackupManager (backup/restore/auto), BackupWorker (daily)
+└── ui/          MainActivity (+ settings), HistoryScreen, BackupSection, TaskEditorActivity, theme
 ```
 
 Run the unit tests with `./gradlew testDebugUnitTest`.

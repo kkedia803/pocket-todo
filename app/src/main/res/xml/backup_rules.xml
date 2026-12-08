@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android's own cloud backup (Android 11 and older). Google caps it at 25 MB, so media is left to
+     the app's own Backup (Settings → Backup), which has no size limit. -->
+<full-backup-content>
+    <include domain="database" path="." />
+    <include domain="sharedpref" path="." />
+    <exclude domain="sharedpref" path="backup_settings.xml" />
+</full-backup-content>

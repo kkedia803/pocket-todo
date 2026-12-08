@@ -10,6 +10,9 @@ import android.provider.Settings
 import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.res.painterResource
+import com.todowidget.BuildConfig
+import com.todowidget.R
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -92,7 +95,11 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
+import com.todowidget.data.Attachment
 import com.todowidget.data.Idea
+import com.todowidget.data.OwnerType
+import com.todowidget.media.MediaRepository
+import com.todowidget.media.item
 import com.todowidget.data.IdeaRepository
 import com.todowidget.data.Priority
 import com.todowidget.data.Reminders
@@ -123,6 +130,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         DayChangeScheduler.schedule(this)
         Notifier.createChannels(this)
+        // Remove media copies left behind if the app was killed while a sheet was open (older than a day).
+        lifecycleScope.launch { MediaRepository.get(this@MainActivity).sweepOrphans() }
         setContent { TodoTheme { AppRoot() } }
     }
 
@@ -132,7 +141,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { HOME, SETTINGS, COMPLETED }
+private enum class Screen { HOME, SETTINGS, HISTORY }
 
 @Composable
 private fun AppRoot() {
@@ -148,9 +157,9 @@ private fun AppRoot() {
     ) { s ->
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             when (s) {
-                Screen.HOME -> HomeScreen(onSettings = { screen = Screen.SETTINGS }, onCompleted = { screen = Screen.COMPLETED })
+                Screen.HOME -> HomeScreen(onSettings = { screen = Screen.SETTINGS }, onCompleted = { screen = Screen.HISTORY })
                 Screen.SETTINGS -> SettingsScreen(onBack = { screen = Screen.HOME })
-                Screen.COMPLETED -> CompletedScreen(onBack = { screen = Screen.HOME })
+                Screen.HISTORY -> HistoryScreen(onBack = { screen = Screen.HOME })
             }
         }
     }
@@ -182,9 +191,18 @@ private fun HomeScreen(onSettings: () -> Unit, onCompleted: () -> Unit) {
     val all by remember { repo.observeAll() }.collectAsState(initial = emptyList())
     val ideaRepo = remember { IdeaRepository.get(context) }
     val ideas by remember { ideaRepo.observeAll() }.collectAsState(initial = emptyList())
+    val media = remember { MediaRepository.get(context) }
+    val allMedia by remember { media.observeAll() }.collectAsState(initial = emptyList())
+    val ideaMedia = remember(allMedia) { allMedia.filter { it.ownerType == OwnerType.IDEA }.groupBy { it.ownerId } }
+    val taskMediaCounts = remember(allMedia) { allMedia.filter { it.ownerType == OwnerType.TASK }.groupingBy { it.ownerId }.eachCount() }
     val ideaActions = remember {
         IdeaActions(
             addText = { t -> scope.launch { ideaRepo.addText(t) } },
+            add = { t, staged -> scope.launch { ideaRepo.add(t, staged) } },
+            attach = { id, s -> scope.launch { media.attach(listOf(s), OwnerType.IDEA, id) } },
+            removeAttachment = { a -> scope.launch { media.delete(a) } },
+            mediaItem = { a -> media.item(a) },
+            discard = { media.discard(it) },
             record = { context.startActivity(Intent(context, RecordIdeaActivity::class.java)) },
             update = { id, t -> scope.launch { ideaRepo.updateText(id, t) } },
             delete = { idea -> scope.launch { ideaRepo.delete(idea) } },
@@ -206,7 +224,10 @@ private fun HomeScreen(onSettings: () -> Unit, onCompleted: () -> Unit) {
             completed = onCompleted,
         )
     }
-    CalmHome(all, notificationsOff = !Notifier.canPost(context), actions = actions, ideas = ideas, ideaActions = ideaActions)
+    CalmHome(
+        all, notificationsOff = !Notifier.canPost(context), actions = actions, ideas = ideas, ideaActions = ideaActions,
+        ideaMedia = ideaMedia, taskMediaCounts = taskMediaCounts,
+    )
 }
 
 private class CompletedHeader(val count: Int, val expanded: Boolean)
@@ -219,6 +240,8 @@ fun CalmHome(
     initialTab: Int = 0,
     ideas: List<Idea> = emptyList(),
     ideaActions: IdeaActions = IdeaActions(),
+    ideaMedia: Map<Long, List<Attachment>> = emptyMap(),
+    taskMediaCounts: Map<Long, Int> = emptyMap(),
 ) {
     val context = LocalContext.current
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
@@ -295,7 +318,7 @@ fun CalmHome(
                 }
             }
             if (ideasTab) {
-                item(key = "ideas") { Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { IdeasContent(ideas, ideaActions) } }
+                item(key = "ideas") { Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { IdeasContent(ideas, ideaActions, ideaMedia) } }
             } else if (rows.isEmpty()) {
                 item(key = "empty") { EmptyState(tab, allDone = tab == 0 && doneToday.isNotEmpty()) }
             } else {
@@ -304,7 +327,7 @@ fun CalmHome(
                         is Task -> Column {
                             Box(Modifier.padding(start = 56.dp).fillMaxWidth().height(1.dp).background(Calm.divider()))
                             SwipeTaskRow(
-                                task = r, today = today, now = now, use24h = use24h,
+                                task = r, today = today, now = now, use24h = use24h, attachments = taskMediaCounts[r.id] ?: 0,
                                 onToggle = { actions.toggle(r.id) },
                                 onTomorrow = { actions.tomorrow(r.id) },
                                 onOpen = { actions.open(r.id) },
@@ -351,6 +374,9 @@ private fun Header(
             Text(tabTitles[tab], fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)
             if (subtitle != null) Text(subtitle, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
         }
+        IconButton(onClick = actions.completed, modifier = Modifier.size(48.dp)) {
+            Icon(AppIcons.History, "History", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         IconButton(onClick = actions.pinWidget, modifier = Modifier.size(48.dp)) {
             Icon(AppIcons.Widgets, "Add widget to home screen", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -375,7 +401,7 @@ private fun CompletedRow(header: CompletedHeader, onToggle: () -> Unit, onAll: (
                 Spacer(Modifier.width(8.dp))
                 Text("Completed · ${header.count}", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (anyCompleted) TextButton(onClick = onAll) { Text("All completed", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+            if (anyCompleted) TextButton(onClick = onAll) { Text("History", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
         }
     }
 }
@@ -396,7 +422,7 @@ private fun EmptyState(tab: Int, allDone: Boolean) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SwipeTaskRow(task: Task, today: LocalDate, now: Long, use24h: Boolean, onToggle: () -> Unit, onTomorrow: () -> Unit, onOpen: () -> Unit) {
+private fun SwipeTaskRow(task: Task, today: LocalDate, now: Long, use24h: Boolean, attachments: Int, onToggle: () -> Unit, onTomorrow: () -> Unit, onOpen: () -> Unit) {
     val canDefer = task.status == TaskStatus.ACTIVE
     val state = rememberSwipeToDismissBoxState(
         confirmValueChange = { v ->
@@ -430,13 +456,13 @@ private fun SwipeTaskRow(task: Task, today: LocalDate, now: Long, use24h: Boolea
             }
         },
     ) {
-        TaskRow(task, today, now, use24h, onToggle, onOpen)
+        TaskRow(task, today, now, use24h, onToggle, onOpen, attachments)
     }
 }
 
 /** Flat row: priority ring, title, one line of colour-coded detail. */
 @Composable
-private fun TaskRow(task: Task, today: LocalDate, now: Long, use24h: Boolean, onToggle: () -> Unit, onOpen: () -> Unit) {
+internal fun TaskRow(task: Task, today: LocalDate, now: Long, use24h: Boolean, onToggle: () -> Unit, onOpen: () -> Unit, attachments: Int = 0) {
     val due = if (task.isDone) null else TaskLists.dueLine(task, now, use24h)
     val meta = TaskLists.meta(task, today, skipTime = due != null, use24h = use24h)
     val pop by animateFloatAsState(if (task.isDone) 1f else 0f, spring(dampingRatio = 0.4f), label = "pop")
@@ -464,46 +490,42 @@ private fun TaskRow(task: Task, today: LocalDate, now: Long, use24h: Boolean, on
                     Text(due.first, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = color)
                 }
             }
-            if (meta.isNotEmpty()) {
+            if (meta.isNotEmpty() || attachments > 0) {
                 val late = task.rolloverCount > 0 && !task.isDone
-                Text(meta, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(top = 3.dp),
-                    fontWeight = if (late) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (meta.isNotEmpty()) {
+                        Text(meta, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f, fill = false),
+                            fontWeight = if (late) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (attachments > 0) {
+                        if (meta.isNotEmpty()) Spacer(Modifier.width(8.dp))
+                        Icon(AppIcons.Attach, "$attachments attachments", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("$attachments", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
     }
 }
 
-// ============================================================================= completed
+// ============================================================================= history
 
 @Composable
-private fun CompletedScreen(onBack: () -> Unit) {
+private fun HistoryScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val repo = remember { TaskRepository.get(context) }
     val scope = rememberCoroutineScope()
     val all by remember { repo.observeAll() }.collectAsState(initial = emptyList())
-    val done = remember(all) { TaskLists.done(all) }
-    val today = LocalDate.now()
-    val use24h = remember { DateFormat.is24HourFormat(context) }
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.padding(start = 4.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-            Text("Completed", fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp, modifier = Modifier.weight(1f))
-            if (done.isNotEmpty()) TextButton(onClick = { scope.launch { repo.clearCompleted() } }) { Text("Clear all") }
-        }
-        Text("Kept for 30 days. Tap a ring to bring a task back.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 20.dp, bottom = 8.dp))
-        if (done.isEmpty()) {
-            Text("Nothing completed yet", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
-        } else {
-            LazyColumn(Modifier.fillMaxSize()) {
-                items(done, key = { it.id }) { t ->
-                    Box(Modifier.padding(start = 56.dp).fillMaxWidth().height(1.dp).background(Calm.divider()))
-                    TaskRow(t, today, System.currentTimeMillis(), use24h, onToggle = { scope.launch { repo.toggleDone(t.id) } }, onOpen = { openTask(context, t.id) })
-                }
-            }
-        }
-    }
+    HistoryContent(
+        all,
+        HistoryActions(
+            back = onBack,
+            reopen = { id -> scope.launch { repo.toggleDone(id) } },
+            open = { id -> openTask(context, id) },
+            clearAll = { scope.launch { repo.clearCompleted() } },
+        ),
+    )
 }
 
 // ============================================================================= settings
@@ -550,10 +572,16 @@ private fun SettingsScreen(onBack: () -> Unit) {
         SettingSwitch("Evening check-in", TaskLists.timeLabel(prefs.eveningMinutes, use24h) + " · tap to change time", prefs.eveningEnabled,
             onSubtitleClick = { editingTime = "evening" }) { update(prefs.copy(eveningEnabled = it)) }
 
+        HistorySettings()
+
+        BackupSettingsSection()
+
         SectionHeader("OnePlus")
         SettingValue("Allow background activity", "So reminders and the widget update on time", "") {
             context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
         }
+
+        AboutFooter()
     }
 
     editingTime?.let { which ->
@@ -578,16 +606,28 @@ private fun TimeDialog(which: String, initial: Int, use24h: Boolean, onDismiss: 
 }
 
 @Composable
-private fun SectionHeader(text: String) {
+internal fun AboutFooter() {
+    Column(Modifier.fillMaxWidth().padding(top = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(56.dp).background(Color(0xFF4F46B8), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, tint = Color.White, modifier = Modifier.size(84.dp))
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("Todo", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        Text("Version ${BuildConfig.VERSION_NAME} · works offline, no account", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+internal fun SectionHeader(text: String) {
     Text(text.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
         color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 20.dp, top = 22.dp, bottom = 4.dp))
 }
 
 @Composable
-private fun SettingDivider() = Box(Modifier.padding(start = 20.dp).fillMaxWidth().height(1.dp).background(Calm.divider()))
+internal fun SettingDivider() = Box(Modifier.padding(start = 20.dp).fillMaxWidth().height(1.dp).background(Calm.divider()))
 
 @Composable
-private fun SettingSwitch(title: String, subtitle: String, checked: Boolean, onSubtitleClick: (() -> Unit)? = null, onChange: (Boolean) -> Unit) {
+internal fun SettingSwitch(title: String, subtitle: String, checked: Boolean, onSubtitleClick: (() -> Unit)? = null, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -601,7 +641,7 @@ private fun SettingSwitch(title: String, subtitle: String, checked: Boolean, onS
 }
 
 @Composable
-private fun SettingValue(title: String, subtitle: String?, value: String, onClick: () -> Unit) {
+internal fun SettingValue(title: String, subtitle: String?, value: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 16.sp, fontWeight = FontWeight.Medium)

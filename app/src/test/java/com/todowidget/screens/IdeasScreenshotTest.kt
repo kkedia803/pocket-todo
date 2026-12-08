@@ -32,11 +32,11 @@ class IdeasScreenshotTest {
     )
 
     @Test fun ideasTab() = paparazzi.snapshot {
-        TodoTheme { CalmHome(emptyList(), notificationsOff = false, actions = HomeActions(), initialTab = 3, ideas = ideas) }
+        WithRegistry { TodoTheme { CalmHome(emptyList(), notificationsOff = false, actions = HomeActions(), initialTab = 3, ideas = ideas) } }
     }
 
     @Test fun ideasEmpty() = paparazzi.snapshot {
-        TodoTheme { CalmHome(emptyList(), notificationsOff = false, actions = HomeActions(), initialTab = 3) }
+        WithRegistry { TodoTheme { CalmHome(emptyList(), notificationsOff = false, actions = HomeActions(), initialTab = 3) } }
     }
 
     @Test fun recorder() = paparazzi.snapshot {

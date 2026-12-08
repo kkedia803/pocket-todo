@@ -36,9 +36,21 @@ interface TaskDao {
     )
     suspend fun rollover(today: Long): Int
 
+    @Query("SELECT id FROM tasks WHERE status = 'DONE' AND completedOn < :beforeDay")
+    suspend fun completedIdsBefore(beforeDay: Long): List<Long>
+
+    @Query("SELECT id FROM tasks WHERE status = 'DONE'")
+    suspend fun completedIds(): List<Long>
+
     @Query("DELETE FROM tasks WHERE status = 'DONE' AND completedOn < :beforeDay")
     suspend fun purgeCompletedBefore(beforeDay: Long): Int
 
     @Query("DELETE FROM tasks WHERE status = 'DONE'")
     suspend fun deleteAllCompleted()
+
+    @Insert
+    suspend fun insertAll(tasks: List<Task>)
+
+    @Query("DELETE FROM tasks")
+    suspend fun deleteAll()
 }

@@ -18,7 +18,7 @@ the app is built and how it should look and behave. **What** it does comes from 
 
 ## Tech stack
 - Kotlin, Gradle (Kotlin DSL), single `:app` module, package-by-feature
-  (`data/`, `widget/`, `notify/`, `scheduling/`, `ui/`).
+  (`data/`, `widget/`, `notify/`, `scheduling/`, `media/`, `share/`, `backup/`, `ui/`).
 - **Room** for storage (KSP). Write a **real migration for every schema change** so users
   never lose data on update.
 - **Jetpack Compose + Material 3** for the app UI.
@@ -84,12 +84,29 @@ Liquid Glass version felt gimmicky for a utility and is in git history, commit `
 - Nice touches: swipe actions on rows, a natural-language quick-add field that shows what it
   understood as chips, and an empty state for every list.
 
+## Data you must not lose
+- **Media:** copy anything the user attaches or shares into private storage, in one folder per
+  kind (`media/images`, `media/videos`, `media/audio`, `media/files`), and serve it through a
+  FileProvider. Delete files with their owner, and sweep orphans.
+- **Backup:** one zip the user owns (`manifest.json` + `data.json` + files), written through the
+  Storage Access Framework, so Drive works with no sign-in. Restore validates paths, keeps a
+  safety copy and swaps everything in one transaction. Daily auto-backup with WorkManager, which
+  is fine here because it is off the tap path.
+- Set `dataExtractionRules` so Android's own backup carries the database and settings.
+- Keep history (completed items) unless the user chooses otherwise. It is what stats and
+  calendars are built on.
+
+## Icon
+- An adaptive icon made of strokes only, so the same vector is the themed (monochrome) icon.
+  Use the same mark, cropped to its safe zone, for the notification icon.
+
 ## Quality checks
 - JUnit tests for all pure logic.
 - **Paparazzi screenshot tests** render the real widget RemoteViews (on a sample wallpaper)
   and the Compose screens without a device. Look at them before shipping: they caught real
   bugs.
-- Lint with 0 errors. Release build with R8 minification.
+- Lint with 0 errors. Lint's NewApi check catches newer-JDK methods such as `SortedSet.reversed()`
+  that crash on older Android. Release build with R8 minification.
   - The release build is signed with the same debug key each time, so a new APK installs
     over the old one and keeps the data.
 - Bump `versionCode` every release.

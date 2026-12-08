@@ -48,7 +48,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.todowidget.data.Attachment
 import com.todowidget.data.Idea
+import com.todowidget.media.AttachMenu
+import com.todowidget.media.AttachTile
+import com.todowidget.media.AttachmentStrip
+import com.todowidget.media.MediaItem
+import com.todowidget.media.StagedMedia
+import com.todowidget.media.item
+import com.todowidget.media.rememberMediaPicker
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.rememberUpdatedState
 import com.todowidget.data.IdeaLists
 import com.todowidget.ui.theme.AppIcons
 import com.todowidget.ui.theme.Calm
@@ -62,6 +72,13 @@ import java.time.format.DateTimeFormatter
 /** What the Ideas section can do (kept separate from the database so the UI is previewable). */
 class IdeaActions(
     val addText: (String) -> Unit = {},
+    /** Text and/or media; media-only ideas are fine. */
+    val add: (String, List<StagedMedia>) -> Unit = { _, _ -> },
+    val attach: (Long, StagedMedia) -> Unit = { _, _ -> },
+    val removeAttachment: (Attachment) -> Unit = {},
+    val mediaItem: (Attachment) -> MediaItem? = { null },
+    /** Throw away media picked in the composer but never saved. */
+    val discard: (List<StagedMedia>) -> Unit = {},
     val record: () -> Unit = {},
     val update: (Long, String) -> Unit = { _, _ -> },
     val delete: (Idea) -> Unit = {},
@@ -70,12 +87,12 @@ class IdeaActions(
 
 /** The Ideas section: write box, then ideas grouped by day, newest first. Content layer (solid cards). */
 @Composable
-fun IdeasContent(ideas: List<Idea>, actions: IdeaActions) {
+fun IdeasContent(ideas: List<Idea>, actions: IdeaActions, attachments: Map<Long, List<Attachment>> = emptyMap()) {
     val player = rememberIdeaPlayer()
     var editing by remember { mutableStateOf<Idea?>(null) }
     val today = LocalDate.now()
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Composer(actions.addText)
+        Composer(player, actions)
         if (ideas.isEmpty()) {
             Column(Modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(AppIcons.Lightbulb, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
@@ -97,7 +114,7 @@ fun IdeasContent(ideas: List<Idea>, actions: IdeaActions) {
                         dayIdeas.forEachIndexed { i, idea ->
                             key(idea.id) {
                                 if (i > 0) Box(Modifier.padding(start = 4.dp).fillMaxWidth().height(1.dp).background(Calm.divider()))
-                                IdeaRow(idea, player, actions) { editing = idea }
+                                IdeaRow(idea, player, actions, attachments[idea.id].orEmpty()) { editing = idea }
                             }
                         }
                     }
@@ -109,7 +126,7 @@ fun IdeasContent(ideas: List<Idea>, actions: IdeaActions) {
     }
     editing?.let { idea ->
         EditIdeaDialog(
-            idea,
+            idea, player, actions, attachments[idea.id].orEmpty(),
             onDismiss = { editing = null },
             onSave = { actions.update(idea.id, it); editing = null },
             onDelete = { if (player.playingId == idea.id) player.stop(); actions.delete(idea); editing = null },
@@ -118,35 +135,54 @@ fun IdeasContent(ideas: List<Idea>, actions: IdeaActions) {
 }
 
 @Composable
-private fun Composer(onAdd: (String) -> Unit) {
+private fun Composer(player: IdeaPlayer, actions: IdeaActions) {
     var text by remember { mutableStateOf("") }
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
-        .padding(start = 20.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f).padding(vertical = 10.dp)) {
-            if (text.isEmpty()) Text("Write an idea…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
-            BasicTextField(
-                value = text, onValueChange = { text = it }, maxLines = 6,
-                textStyle = TextStyle(fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth(),
+    var staged by remember { mutableStateOf(listOf<StagedMedia>()) }
+    var menu by remember { mutableStateOf(false) }
+    val picker = rememberMediaPicker { staged = staged + it }
+    val stagedNow by rememberUpdatedState(staged)
+    DisposableEffect(Unit) { onDispose { actions.discard(stagedNow) } }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) {
+        if (staged.isNotEmpty() || picker.busy > 0) {
+            AttachmentStrip(
+                items = staged.map { it.item() }, player = player, busy = picker.busy,
+                onRemove = { item -> item.staged?.let { actions.discard(listOf(it)); staged = staged - it } },
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp),
             )
         }
-        val enabled = text.isNotBlank()
-        Box(
-            Modifier.size(44.dp).clip(CircleShape)
-                .background(if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest)
-                .clickable(enabled = enabled) { onAdd(text); text = "" },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.AutoMirrored.Filled.Send, "Save idea", modifier = Modifier.size(20.dp),
-                tint = if (enabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                if (text.isEmpty()) Text("Write an idea…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
+                BasicTextField(
+                    value = text, onValueChange = { text = it }, maxLines = 6,
+                    textStyle = TextStyle(fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Box {
+                IconButton(onClick = { menu = true }) {
+                    Icon(AppIcons.Attach, "Attach photo, video, audio or file", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                AttachMenu(menu, onDismiss = { menu = false }, picker)
+            }
+            val enabled = text.isNotBlank() || staged.isNotEmpty()
+            Box(
+                Modifier.size(44.dp).clip(CircleShape)
+                    .background(if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .clickable(enabled = enabled) { actions.add(text, staged); text = ""; staged = emptyList() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.AutoMirrored.Filled.Send, "Save idea", modifier = Modifier.size(20.dp),
+                    tint = if (enabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
 
 @Composable
-private fun IdeaRow(idea: Idea, player: IdeaPlayer, actions: IdeaActions, onEdit: () -> Unit) {
+private fun IdeaRow(idea: Idea, player: IdeaPlayer, actions: IdeaActions, media: List<Attachment>, onEdit: () -> Unit) {
     val context = LocalContext.current
     val time = remember(idea.createdAt) {
         Instant.ofEpochMilli(idea.createdAt).atZone(ZoneId.systemDefault()).toLocalTime()
@@ -180,15 +216,26 @@ private fun IdeaRow(idea: Idea, player: IdeaPlayer, actions: IdeaActions, onEdit
                     Spacer(Modifier.height(6.dp))
                     Text(idea.text, fontSize = 15.sp)
                 }
+                IdeaMedia(media, player, actions)
             }
         } else {
             Column(Modifier.weight(1f)) {
-                Text(idea.text, fontSize = 16.sp)
-                Spacer(Modifier.height(4.dp))
+                if (idea.text.isNotBlank()) {
+                    Text(idea.text, fontSize = 16.sp)
+                    Spacer(Modifier.height(4.dp))
+                }
+                IdeaMedia(media, player, actions, bottom = 6.dp)
                 Text(time, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
+}
+
+@Composable
+private fun IdeaMedia(media: List<Attachment>, player: IdeaPlayer, actions: IdeaActions, bottom: androidx.compose.ui.unit.Dp = 0.dp) {
+    val items = media.mapNotNull(actions.mediaItem)
+    if (items.isEmpty()) return
+    AttachmentStrip(items, player, Modifier.padding(top = 8.dp, bottom = bottom))
 }
 
 /** A static, decorative waveform (shape derived from the idea's id); the played part takes the accent colour. */
@@ -208,19 +255,36 @@ private fun Waveform(seed: Long, progress: Float) {
 }
 
 @Composable
-private fun EditIdeaDialog(idea: Idea, onDismiss: () -> Unit, onSave: (String) -> Unit, onDelete: () -> Unit) {
+private fun EditIdeaDialog(
+    idea: Idea,
+    player: IdeaPlayer,
+    actions: IdeaActions,
+    media: List<Attachment>,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+    onDelete: () -> Unit,
+) {
+    val picker = rememberMediaPicker { actions.attach(idea.id, it) }
     var text by remember { mutableStateOf(idea.text) }
     var confirmDelete by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (idea.isVoice) "Voice idea · ${IdeaLists.duration(idea.durationMs)}" else "Idea") },
         text = {
-            OutlinedTextField(
-                value = text, onValueChange = { text = it }, minLines = 3, maxLines = 8,
-                label = { Text(if (idea.isVoice) "Add a note (optional)" else "Idea") },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Column {
+                OutlinedTextField(
+                    value = text, onValueChange = { text = it }, minLines = 3, maxLines = 8,
+                    label = { Text(if (idea.isVoice) "Add a note (optional)" else "Idea") },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+                AttachmentStrip(
+                    items = media.mapNotNull(actions.mediaItem), player = player, busy = picker.busy,
+                    onRemove = { item -> item.attachment?.let(actions.removeAttachment) },
+                    leading = { AttachTile(picker) },
+                )
+            }
         },
         confirmButton = { TextButton(onClick = { onSave(text) }) { Text("Save") } },
         dismissButton = {
@@ -245,8 +309,11 @@ class IdeaPlayer {
         private set
     private var player: MediaPlayer? = null
 
-    fun toggle(idea: Idea, file: File) {
-        if (playingId == idea.id) { stop(); return }
+    fun toggle(idea: Idea, file: File) = toggle(idea.id, file)
+
+    /** Plays [file] under [key] (idea ids are positive; attachments use negative keys). Tapping again stops. */
+    fun toggle(key: Long, file: File) {
+        if (playingId == key) { stop(); return }
         stop()
         if (!file.exists()) return
         player = runCatching {
@@ -257,7 +324,7 @@ class IdeaPlayer {
                 start()
             }
         }.getOrNull()
-        if (player != null) { playingId = idea.id; positionMs = 0 }
+        if (player != null) { playingId = key; positionMs = 0 }
     }
 
     fun stop() {

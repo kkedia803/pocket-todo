@@ -1,0 +1,225 @@
+package com.todowidget.ui
+
+import android.app.Activity
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.text.format.DateFormat
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import com.todowidget.backup.BackupException
+import com.todowidget.backup.BackupManager
+import com.todowidget.backup.BackupManifest
+import com.todowidget.backup.BackupSettings
+import com.todowidget.backup.BackupWorker
+import com.todowidget.data.AppSettings
+import com.todowidget.data.TaskRepository
+import com.todowidget.media.MediaRepository
+import com.todowidget.media.formatSize
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Settings → History: how long completed tasks are kept. */
+@Composable
+internal fun HistorySettings() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var keep by remember { mutableStateOf(AppSettings.keepCompletedDays(context)) }
+    var menu by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf<Int?>(null) }
+    SectionHeader("History")
+    Box {
+        SettingValue("Keep completed tasks", "Shown in History and its calendar", AppSettings.keepLabel(keep)) { menu = true }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            AppSettings.keepOptions.forEach { o ->
+                DropdownMenuItem(text = { Text(AppSettings.keepLabel(o)) }, onClick = {
+                    menu = false
+                    // Shortening deletes old history, so ask first.
+                    if (o != null && (keep == null || o < keep!!)) confirm = o
+                    else { keep = o; AppSettings.setKeepCompletedDays(context, o) }
+                })
+            }
+        }
+    }
+    confirm?.let { days ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text("Keep ${AppSettings.keepLabel(days)}?") },
+            text = { Text("Completed tasks older than ${AppSettings.keepLabel(days).lowercase()} will be deleted, with their attachments. Back up first if you want to keep them.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    keep = days; AppSettings.setKeepCompletedDays(context, days); confirm = null
+                    scope.launch { TaskRepository.get(context).rolloverAndRefresh() }
+                }) { Text("Delete older") }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** Settings → Backup: back up now, restore, automatic daily backups, storage used. */
+@Composable
+internal fun BackupSettingsSection() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val backup = remember { BackupManager.get(context) }
+    var busy by remember { mutableStateOf<String?>(null) }
+    var pendingRestore by remember { mutableStateOf<Pair<Uri, BackupManifest>?>(null) }
+    var folder by remember { mutableStateOf(BackupSettings.folder(context)) }
+    var folderMenu by remember { mutableStateOf(false) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var usage by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(refresh) { usage = MediaRepository.get(context).usage().total }
+
+    fun toast(s: String) = Toast.makeText(context, s, Toast.LENGTH_LONG).show()
+    fun fail(e: Exception) = toast((e as? BackupException)?.message ?: "Something went wrong: ${e.message ?: e.javaClass.simpleName}")
+
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = "Backing up…"
+        scope.launch {
+            try { toast("Backed up " + summary(backup.backupTo(uri))) } catch (e: Exception) { fail(e) }
+            busy = null
+        }
+    }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            try { pendingRestore = uri to backup.inspect(uri) } catch (e: Exception) { fail(e) }
+        }
+    }
+    val tree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        try {
+            backup.setAutoFolder(uri)
+            folder = uri
+            BackupWorker.runNow(context)
+            toast("Backing up to ${folderName(uri)} every day")
+        } catch (e: Exception) { fail(e) }
+    }
+
+    SectionHeader("Backup")
+    SettingValue("Back up now", "Tasks, history, ideas, attachments and settings in one file. Choose Drive to keep it off the phone.", "") {
+        create.launch(BackupManager.suggestedName())
+    }
+    SettingDivider()
+    Box {
+        val last = BackupSettings.lastAuto(context).takeIf { it > 0 }
+        val error = BackupSettings.lastError(context)
+        val subtitle = when {
+            folder == null -> "Keeps the last ${BackupManager.AUTO_KEEP} days in a folder you choose"
+            error != null -> error
+            last != null -> "Last backup ${whenText(context, last)}"
+            else -> "Daily, keeps the last ${BackupManager.AUTO_KEEP}"
+        }
+        SettingValue("Automatic daily backup", subtitle, folder?.let(::folderName) ?: "Off") {
+            if (folder == null) tree.launch(null) else folderMenu = true
+        }
+        DropdownMenu(expanded = folderMenu, onDismissRequest = { folderMenu = false }) {
+            DropdownMenuItem(text = { Text("Back up now") }, onClick = { folderMenu = false; BackupWorker.runNow(context); toast("Backing up…") })
+            DropdownMenuItem(text = { Text("Change folder") }, onClick = { folderMenu = false; tree.launch(folder) })
+            DropdownMenuItem(text = { Text("Turn off") }, onClick = { folderMenu = false; backup.setAutoFolder(null); folder = null })
+        }
+    }
+    SettingDivider()
+    SettingValue("Restore from backup", "Replaces what's in the app now", "") {
+        open.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+    }
+    backup.lastSafetyCopy()?.let { copy ->
+        SettingDivider()
+        SettingValue("Undo last restore", "Go back to the data you had before restoring", "") {
+            scope.launch {
+                try { pendingRestore = Uri.fromFile(copy) to backup.inspect(Uri.fromFile(copy)) } catch (e: Exception) { fail(e) }
+            }
+        }
+    }
+    SettingDivider()
+    SettingValue("Attachments and voice notes", "Stored inside the app, included in backups", usage?.let(::formatSize) ?: "") {}
+
+    pendingRestore?.let { (uri, m) ->
+        AlertDialog(
+            onDismissRequest = { pendingRestore = null },
+            title = { Text("Restore this backup?") },
+            text = {
+                Text(
+                    "From ${whenText(context, m.createdAt)}: ${summary(m)}.\n\n" +
+                        "Everything in the app now is replaced. A copy of your current data is kept, so you can undo this from Settings.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingRestore = null
+                    busy = "Restoring…"
+                    scope.launch {
+                        try {
+                            val r = backup.restore(uri)
+                            toast("Restored " + summary(r.manifest) + if (r.missingFiles > 0) " (${r.missingFiles} files were missing)" else "")
+                            (context as? Activity)?.recreate() // settings screens re-read their values
+                        } catch (e: Exception) { fail(e) }
+                        busy = null
+                        refresh++
+                    }
+                }) { Text("Replace and restore") }
+            },
+            dismissButton = { TextButton(onClick = { pendingRestore = null }) { Text("Cancel") } },
+        )
+    }
+
+    busy?.let { label ->
+        AlertDialog(
+            onDismissRequest = {},
+            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+            confirmButton = {},
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                    Spacer(Modifier.width(16.dp))
+                    Column { Text(label, style = MaterialTheme.typography.bodyLarge) }
+                }
+            },
+        )
+    }
+}
+
+private fun plural(n: Int, one: String) = "$n $one" + if (n == 1) "" else "s"
+
+private fun summary(m: BackupManifest) =
+    listOf(plural(m.tasks, "task"), plural(m.ideas, "idea"), plural(m.files, "file")).joinToString(", ")
+
+/** "primary:Documents/Todo" → "Documents/Todo". */
+private fun folderName(tree: Uri): String = runCatching {
+    DocumentsContract.getTreeDocumentId(tree).substringAfter(':').ifEmpty { "Phone storage" }
+}.getOrDefault("Chosen folder")
+
+private fun whenText(context: android.content.Context, millis: Long): String {
+    val pattern = if (DateFormat.is24HourFormat(context)) "d MMM yyyy, HH:mm" else "d MMM yyyy, h:mm a"
+    return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(millis))
+}

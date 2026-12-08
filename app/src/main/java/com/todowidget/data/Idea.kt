@@ -45,6 +45,15 @@ interface IdeaDao {
 
     @Delete
     suspend fun delete(idea: Idea)
+
+    @Query("SELECT * FROM ideas ORDER BY id")
+    suspend fun getAll(): List<Idea>
+
+    @Insert
+    suspend fun insertAll(ideas: List<Idea>)
+
+    @Query("DELETE FROM ideas")
+    suspend fun deleteAll()
 }
 
 /** Pure helpers for showing ideas (unit-tested). */

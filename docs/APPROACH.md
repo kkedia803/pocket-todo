@@ -249,16 +249,31 @@ Research (Things 3, Linear, Notion, TickTick, Android widget guidelines) converg
 | Ideas | Flat day-grouped rows, a static waveform per voice note (played part in the accent colour), no decoration icons. |
 | Removed | `Glass.kt`, `LiquidGlass.kt`, the widget 9-patches, the wallpaper-adaptive ink code, the widget style picker. All in git history (commit `bad8ff7`). |
 
+## 10. v7: attachments, share-to, history, backup, logo
+
+The full plan, with the case against each choice, is in [V7_PLAN.md](V7_PLAN.md). Summary:
+
+| Feature | How | Why this way |
+|---|---|---|
+| Attachments | New `attachments` table (migration 3→4, SQL checked against the exported schema by a test). Files are copied into `files/media/{images,videos,audio,files}` with UUID names; FileProvider for open/share. | Copying (not linking) means a deleted gallery photo or a revoked grant can't break a task. Private storage needs no storage permission. |
+| Pickers | Photo picker (no permission), `TakePicture` into our FileProvider (no CAMERA permission), in-app audio recorder, `OpenMultipleDocuments`. | Fewest permissions possible. |
+| Lifecycle | Picked media is "staged" until the task/idea is saved; cancel deletes it. Deleting a task/idea deletes its files. Recurring tasks hand attachments to the next occurrence (and back on undo). A sweep removes unreferenced files older than 24 h. | No orphaned megabytes. |
+| Share-to | `ShareActivity` (dialog) for `SEND`/`SEND_MULTIPLE` of `*/*`. Files are copied immediately (grants are temporary); `file://` is refused. Text-only → Task, media → Idea by default. | Works from every app, and the shared item can be edited before saving. |
+| History | Completed tasks kept forever by default (the old 30-day purge would have emptied the calendar). `History` object (pure, tested): counts per day, quartile shading like GitHub, streaks, Monday-first weeks. One Canvas heatmap that opens on the newest weeks; tap a day to filter the list. | Shading by quartiles adapts to how many tasks *you* do. |
+| Backup | A zip: `manifest.json` (first, for a quick preview), `data.json`, `files/...`. Restore validates every path against an allow-list (zip-slip safe), refuses newer formats, writes a safety copy, swaps the database in one transaction, then the folders, then re-plans reminders and widgets. Daily WorkManager job into an `OpenDocumentTree` folder keeps 7. | One readable file you own; Drive works through the system picker with no Google sign-in in the app. |
+| Auto Backup | `dataExtractionRules`/`fullBackupContent`: database + settings to Google's backup; media only for device-to-device transfer. | Google's backup caps at 25 MB. |
+| Logo | Adaptive vector: open ring + check through the gap, strokes only so it doubles as the monochrome (themed) icon and the status-bar icon. | One mark everywhere. |
+
+Lint caught a real crash before release: `SortedSet.reversed()` only exists on Android 15.
+
 ## 5. Roadmap: what else is worth adding
 
 Ranked by value for a daily todo widget:
 
 1. **Home-screen widget for a single list or tag** (Work / Home), with tags or projects on tasks.
 2. **Subtasks / checklist** inside a task, with progress "2/5" shown on the row.
-3. **Backup & restore** (export JSON to Drive/Files) so a phone reset doesn't lose tasks. Later,
-   sync between devices.
-4. **Stats**: completion streaks, "most deferred" list, weekly review screen ("you finished 23,
-   deferred 6").
+3. ~~Backup & restore~~ (done in v7). Next: sync between devices.
+4. ~~Stats / history~~ (History calendar and streaks in v7). Next: a "most deferred" list and a weekly review.
 5. **Location reminders** ("when I reach office").
 6. **Voice quick add** from the widget mic button (Android speech recognizer → QuickParse).
 7. **Quick Settings tile + app shortcut** ("New task" from long-pressing the app icon).

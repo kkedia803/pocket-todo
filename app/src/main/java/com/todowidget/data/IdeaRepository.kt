@@ -1,6 +1,7 @@
 package com.todowidget.data
 
 import android.content.Context
+import com.todowidget.media.MediaRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -22,6 +23,14 @@ class IdeaRepository private constructor(private val context: Context) {
     /** A fresh file for a new recording. */
     fun newRecordingFile(): File = File(audioDir(), "idea-${UUID.randomUUID()}.m4a")
 
+    /** A text idea, a media-only idea, or both. Returns null when there is nothing to save. */
+    suspend fun add(text: String, staged: List<com.todowidget.media.StagedMedia>): Long? {
+        if (text.isBlank() && staged.isEmpty()) return null
+        val id = dao.insert(Idea(text = text.trim()))
+        MediaRepository.get(context).attach(staged, OwnerType.IDEA, id)
+        return id
+    }
+
     suspend fun addText(text: String): Long? {
         val t = text.trim()
         if (t.isEmpty()) return null
@@ -33,11 +42,13 @@ class IdeaRepository private constructor(private val context: Context) {
 
     suspend fun updateText(id: Long, text: String) {
         val idea = dao.getById(id) ?: return
-        // A text-only idea with its text removed would be empty: delete it instead.
-        if (text.isBlank() && !idea.isVoice) delete(idea) else dao.update(idea.copy(text = text.trim()))
+        // A text-only idea with its text removed (and nothing attached) would be empty: delete it instead.
+        val hasMedia = TodoDatabase.get(context).attachmentDao().getFor(OwnerType.IDEA, id).isNotEmpty()
+        if (text.isBlank() && !idea.isVoice && !hasMedia) delete(idea) else dao.update(idea.copy(text = text.trim()))
     }
 
     suspend fun delete(idea: Idea) {
+        MediaRepository.get(context).deleteFor(OwnerType.IDEA, idea.id)
         dao.delete(idea)
         withContext(Dispatchers.IO) { audioFile(idea)?.delete() }
     }

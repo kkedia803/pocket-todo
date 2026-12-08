@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Folders other apps may receive a one-off, read-only link to (open with / share / camera output). -->
+<paths>
+    <files-path name="media" path="media/" />
+    <files-path name="ideas" path="ideas/" />
+</paths>

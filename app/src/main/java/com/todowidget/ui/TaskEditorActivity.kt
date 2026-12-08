@@ -65,7 +65,10 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -92,7 +95,15 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.todowidget.data.OwnerType
 import com.todowidget.data.Priority
+import com.todowidget.ideas.rememberIdeaPlayer
+import com.todowidget.media.AttachTile
+import com.todowidget.media.AttachmentStrip
+import com.todowidget.media.MediaRepository
+import com.todowidget.media.StagedMedia
+import com.todowidget.media.item
+import com.todowidget.media.rememberMediaPicker
 import com.todowidget.data.QuickParse
 import com.todowidget.data.Recurrence
 import com.todowidget.data.Reminders
@@ -152,6 +163,13 @@ private fun QuickAddSheet(defaultSomeday: Boolean, close: () -> Unit) {
     val use24h = remember { DateFormat.is24HourFormat(context) }
     val defaultReminder = remember { NotifySettings.load(context).defaultReminderMinutes }
     val askNotifications = rememberNotificationPermission()
+    val media = remember { MediaRepository.get(context) }
+    val player = rememberIdeaPlayer()
+    var staged by remember { mutableStateOf(listOf<StagedMedia>()) }
+    val picker = rememberMediaPicker { staged = staged + it }
+    // Closing without saving throws away copies made for this sheet.
+    val stagedNow by rememberUpdatedState(staged)
+    DisposableEffect(Unit) { onDispose { media.discard(stagedNow) } }
 
     var text by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
@@ -197,8 +215,11 @@ private fun QuickAddSheet(defaultSomeday: Boolean, close: () -> Unit) {
         if (text.isBlank()) return
         val title = parsed.title
         val d = effDate; val p = effPriority; val t = effTime; val r = reminder; val rec = effRecurrence; val n = notes
+        val files = staged
         scope.launch {
-            repo.add(title, d, p, rec, n, dueMinutes = t, reminderMinutes = r)
+            val id = repo.add(title, d, p, rec, n, dueMinutes = t, reminderMinutes = r)
+            media.attach(files, OwnerType.TASK, id)
+            staged = emptyList()
             if (keepOpen) { reset(); addedCount++; focus.requestFocus() } else close()
         }
     }
@@ -284,6 +305,15 @@ private fun QuickAddSheet(defaultSomeday: Boolean, close: () -> Unit) {
         SectionLabel("Notes")
         NotesField(notes) { notes = it }
 
+        SectionLabel("Attachments")
+        AttachmentStrip(
+            items = staged.map { it.item() },
+            player = player,
+            busy = picker.busy,
+            onRemove = { item -> item.staged?.let { media.discard(listOf(it)); staged = staged - it } },
+            leading = { AttachTile(picker) },
+        )
+
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (effDate != null) RepeatButton(effRecurrence) { recurrenceOverride = it }
@@ -331,6 +361,10 @@ private fun TaskSheet(taskId: Long, close: () -> Unit) {
     var confirmDelete by remember { mutableStateOf(false) }
     var showDate by remember { mutableStateOf(false) }
     var showTime by remember { mutableStateOf(false) }
+    val media = remember { MediaRepository.get(context) }
+    val player = rememberIdeaPlayer()
+    val attachments by remember(taskId) { media.observeFor(OwnerType.TASK, taskId) }.collectAsState(initial = emptyList())
+    val picker = rememberMediaPicker { s -> scope.launch { media.attach(listOf(s), OwnerType.TASK, taskId) } }
 
     LaunchedEffect(taskId) {
         val t = repo.get(taskId) ?: run { close(); return@LaunchedEffect }
@@ -432,6 +466,15 @@ private fun TaskSheet(taskId: Long, close: () -> Unit) {
 
         SectionLabel("Notes")
         NotesField(notes) { notes = it }
+
+        SectionLabel("Attachments")
+        AttachmentStrip(
+            items = attachments.map { media.item(it) },
+            player = player,
+            busy = picker.busy,
+            onRemove = { item -> item.attachment?.let { a -> scope.launch { media.delete(a) } } },
+            leading = { AttachTile(picker) },
+        )
 
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

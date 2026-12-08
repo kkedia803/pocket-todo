@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The Todo mark: an open ring (a task) with the check leaving through its gap (done, off your mind).
+     Strokes only, so the same drawing works as the themed (monochrome) icon on Android 13+. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <group android:translateX="33" android:translateY="33" android:scaleX="1.75" android:scaleY="1.75">
-        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
-            android:pathData="M7,3h10a4,4 0 0,1 4,4v10a4,4 0 0,1 -4,4H7a4,4 0 0,1 -4,-4V7a4,4 0 0,1 4,-4z M10.5,16.2 L6.8,12.5 L8.2,11.1 L10.5,13.4 L15.8,8.1 L17.2,9.5z" />
-    </group>
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="7" android:strokeLineCap="round"
+        android:pathData="M59.18,34.68 A20,20 0 1,0 73.32,48.82" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M41,53 L48,60 L73,35" />
 </vector>
