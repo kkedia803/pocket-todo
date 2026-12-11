@@ -1,147 +1,155 @@
-# Todo Widget for Android
+# Todo: offline to-do app and home-screen widget for Android
 
-A home-screen todo widget for Android 8.0 and newer, built with Jetpack Glance. It's tuned for
-the OnePlus Nord CE 3 Lite (OxygenOS 13/14) and works on any Android phone.
+A to-do list that lives on your home screen. You can add, finish and move tasks from the widget without
+opening the app. Unfinished tasks carry over to the next day on their own. There's also a place
+for ideas (typed or spoken), photos and files on any task, a history calendar of what you've done,
+and backups you control.
 
-See **[docs/APPROACH.md](docs/APPROACH.md)** for the feature research, behaviour spec, architecture and roadmap.
+Everything stays on your phone. There's no account, no ads and no internet permission.
+
+Android 8.0 or newer. Tuned for the OnePlus Nord CE 3 Lite (OxygenOS 13/14), and works on any
+Android phone.
+
+<p>
+  <img src="app/src/test/snapshots/images/com.todowidget.screens_WidgetScreenshotTest_light_light.png" width="200" alt="Widget">
+  <img src="app/src/test/snapshots/images/com.todowidget.screens_AppScreenshotTest_home.png" width="200" alt="App home">
+  <img src="app/src/test/snapshots/images/com.todowidget.screens_V7ScreenshotTest_history.png" width="200" alt="History calendar">
+  <img src="app/src/test/snapshots/images/com.todowidget.screens_V7ScreenshotTest_ideasWithMedia.png" width="200" alt="Ideas with attachments">
+</p>
+
+---
 
 ## Features
 
-**v7: attachments, share-to, history, backup, new logo.** (Plan and the reasoning against it: [docs/V7_PLAN.md](docs/V7_PLAN.md).)
-- **Attach photos, video, audio and files** to tasks and ideas: from the gallery (no permission
-  needed), the camera, a quick audio recording, or any file. They're copied into the app's private
-  storage, sorted into `media/images`, `media/videos`, `media/audio` and `media/files`. Tap to open,
-  long-press to open with another app, share or remove. Tasks with attachments show a 📎 count.
-- **Share to Todo** from any app: share a photo, video, PDF, link or text and choose **Idea** or
-  **Task** (Today / Tomorrow / Someday), edit the text, then save. Several files at once work too.
-- **History** (🕘 at the top of the app, or **History** next to Completed): every task you've
-  finished, with a **GitHub-style calendar** shaded by how many you finished each day, streaks,
-  your best day, and a day-by-day list. Tap a day to filter; tap a ring to reopen a task.
-  Completed tasks are now **kept forever** (⚙ → History to keep 1 year / 90 / 30 days instead).
-- **Backup & restore** (⚙ → Backup): **Back up now** writes one `.zip` with everything (tasks,
-  history, ideas, attachments, voice notes, settings) to any folder or to **Google Drive**.
-  **Automatic daily backup** into a folder you choose keeps the last 7. **Restore** shows what's in
-  the file first, keeps a safety copy of your current data, and can be undone. Android's own cloud
-  backup also covers tasks and settings (media goes in the zip, which has no 25 MB cap).
-- **New logo**: an open ring with the check leaving through its gap. Supports Android 13
-  themed icons, and the same mark is the notification icon.
+### Home-screen widget
+- **Three sizes:** a full list (4×3 or larger), a compact 2×2, and a one-line 4×1 "next up". Resize it freely.
+- **Tabs:** Today, Upcoming (grouped by day) and Someday. Each widget remembers its own tab.
+- **Tap the ring** to finish a task. Finished tasks fold into **Completed · n**; tap a ticked ring to undo.
+- **»** moves a task to tomorrow. **+** opens quick add. **🎤** records a voice idea.
+- **Colour only where it means something:** a red ring is high priority and an amber ring is medium. Amber text means due soon, and red text means overdue or carried over.
+- Long lists split into pages (**‹ 1/2 ›**) instead of scrolling, so every tap responds instantly.
+- Uses your phone's theme colours (Material You) and follows dark mode.
 
-**v6: calm redesign.** Researched against Things 3, Linear, Notion, TickTick and Android's widget
-guidelines, and applied to the widget, the app, the sheets and the recorder (design:
-https://claude.ai/artifact/JK3oRapCFsuCVoPieSGfxy):
-- **Colour means something.** Red ring = high priority, amber ring = medium, amber text = due soon,
-  red text = overdue or carried over. Everything else is neutral, with one accent for the main action.
-- **The widget is an opaque surface** in your phone's theme colours (Material You), with text tabs
-  (Today / Upcoming / Someday) underlined, flat rows, and a tonal mic next to the accent **+**.
-  It reads on any wallpaper and follows dark mode.
-- **The app uses standard Material 3:** large title, flat rows, a navigation bar with four
-  destinations (**Today, Upcoming, Someday, Ideas**) and an extended **New task / Record** button.
-  The old Done tab is now a **Completed · n** row (with **All completed** for the 30-day history).
-- The glass effect was removed. It is in git history (commit `bad8ff7`) if you ever want it back.
+### Tasks
+- **Quick add understands plain text.** Type `Pay bill tomorrow 6pm !high` and it picks up the date, time and priority, then shows what it understood before you save.
+  - Dates: `today`, `tonight`, `tomorrow` / `tmrw`, weekday names, `next week`, `someday`
+  - Times: `6pm`, `18:30`, `at 9`
+  - Priority: `!high` `!med` `!low` (or `!!!` `!!` `!`)
+  - Repeats: `daily`, `weekdays`, `weekly`, `monthly`, `every week`
+- **Each task can have** a due time, a reminder, a priority, a repeat, notes and attachments.
+- **Carry-over:** anything unfinished moves to the next day. "Carried over 2 days" and "Deferred 3×" show what keeps slipping.
+- **In the app:** swipe a task right to finish it, or left to move it to tomorrow.
 
-**v5: Idea mode.** A separate **Ideas** section for thoughts that aren't tasks:
-- **Type an idea** in the "Write an idea…" box at the top of the Ideas tab.
-- **Record a voice idea** with the mic, which replaces the + button on the Ideas tab. The
-  recording is saved as audio and plays back right in the list.
-- **The widget has a mic button** on every size. One tap opens a small recorder over the home
-  screen and starts recording at once. Tap stop and it's saved. Ideas are **not shown on the
-  widget**; open the app to see them.
-- **Edit an idea** to add a note to a voice idea, or edit or delete a text idea.
-- **Private:** audio stays in the app's private storage on the phone (about 0.5 MB per minute).
-  Pressing Home mid-recording saves what you said rather than losing it.
+### Ideas
+A separate tab for thoughts that aren't tasks yet.
+- Type an idea, or tap **Record** to speak one. Voice ideas play back in the list with a waveform.
+- The widget mic opens a small recorder over your home screen and starts recording at once.
+- Ideas are only shown in the app, not on the widget.
 
-**(Superseded by v6) v4: Liquid Glass.** It follows Apple's Liquid Glass model, not generic "glassmorphism":
-- **The content is solid**: lists and cards.
-- **The controls float above it as Liquid Glass**: a capsule tab bar, round buttons and sheets.
-- **The glass is clear and bends the content behind it at its edges** (a GPU shader, Android 13+).
-- **It has a specular rim** that is bright top-left with a glint bottom-right.
-- **The selected tab is a glass droplet** that stretches as it slides.
+### Photos, video, audio and files
+- Attach them to any task or idea from the gallery, the camera, a quick audio recording, or any file.
+- Copies are kept inside the app in `media/images`, `media/videos`, `media/audio` and `media/files`. Deleting the original from your gallery doesn't break the task.
+- Tap to open. Long-press to share it, open it in another app, or remove it.
+- No storage or camera permission is needed.
 
-The widget gets the same clear body, rim, glow and lens-capsule tabs, and **adapts its text
-colour to your wallpaper**. More detail is in [docs/APPROACH.md](docs/APPROACH.md#7-v4-liquid-glass).
+### Save to Todo (share from any app)
+Share a photo, video, PDF, link or text from any app and pick **Save to Todo**.
+- Choose **Idea** or **Task**. For a task, also choose Today, Tomorrow or Someday.
+- Edit the text before saving. You can share several files at once.
 
-**v3: speed + glass.** The widget no longer uses Jetpack Glance. It's drawn with plain
-RemoteViews, so tab switches, paging and ticking a task are a single broadcast and an immediate
-redraw (details in [docs/APPROACH.md](docs/APPROACH.md#6-v3-speed--glass)). There's a new
-"liquid glass" look for the widget, the app and the add/edit sheet, with a **Glass / Frosted /
-Solid** widget style picker in ⚙ Settings (v4 renames Glass to **Liquid**).
+### History
+Open it with 🕘 at the top of the app.
+- **A GitHub-style calendar:** each day is shaded by how many tasks you finished. Tap a day to see only that day.
+- **Stats:** total completed, current streak, best streak and your busiest day. Switch between the past year and each calendar year.
+- **A list of everything you've finished, by day.** Tap a ring to reopen a task.
+- Completed tasks are kept forever. You can change that in ⚙ → History.
 
-**Widget** (resize it: 4×1 "Next up", 2×2 compact, 4×3+ full)
-- **Tap the ring** to complete a task. The ring's colour and thickness show priority (red = high, amber = medium, blue = low).
-  Finished tasks fold into **Completed · n**; tap that to expand, and tap a ticked ring to undo.
-- **Tabs**: Today / Upcoming (grouped by day) / Someday. Each widget remembers its own tab.
-- Long lists are split into pages (**‹ 1/2 ›**) instead of scrolling. That keeps every tap instant.
-- Header: big date, weekday, **progress ring** and "3 of 7 done".
-- **Due soon** (amber) and **Overdue** (red) chips on timed tasks. "Carried over 2 days" and "Deferred 3×" show what keeps slipping.
-- **»** moves a task to tomorrow in one tap. **+** opens quick add.
-- Unfinished tasks **roll over** to the next day automatically.
+### Backup and restore
+Open it from ⚙ → Backup.
+- **Back up now:** saves one `.zip` with everything (tasks, history, ideas, attachments, voice notes and settings). Save it to a phone folder or to Google Drive (if the Drive app is installed).
+- **Automatic daily backup:** saves into a folder you choose and keeps the last 7.
+- **Restore:** shows what's in the backup and asks before replacing anything. Your current data is saved first, so **Undo last restore** can bring it back.
+- Android's own Google backup also covers tasks and settings. Photos and voice notes are only in the zip, because Google's backup is limited to 25 MB.
 
-**Quick add**: type naturally, for example `Pay bill tomorrow 6pm !high`, and an "Understood:" row shows what was picked up.
-Supported words: `today`, `tonight`, `tomorrow`/`tmrw`, weekday names, `next week`, `someday`, times like `6pm`, `18:30` or `at 9`,
-priority `!high` `!med` `!low` (or `!!!` `!!` `!`), repeats `daily`, `weekdays`, `weekly`, `monthly`, `every week`.
-
-**Task sheet**: tap a task for big Done / Tomorrow / Pick date / Someday buttons, plus due time, reminder, priority, repeat and notes.
-
-**Notifications**
-| When | What | Buttons |
+### Reminders
+| When | Notification | Buttons |
 |---|---|---|
-| *N* min before the due time (default 30, per task) | "Due soon · Due at 6:00 PM · in 30 min" | Mark done · Snooze 15 min · Tomorrow |
-| At the due time, if still open | "Still not done · Was due at 6:00 PM" | Mark done · Snooze 1 h · Tomorrow |
-| Morning plan (8:00, adjustable) | "7 tasks today · 2 carried over" + the first timed task | Plan my day |
-| Evening check-in (20:00, adjustable) | "3 tasks still open" | Review · Move all to tomorrow |
+| Before the due time (30 min by default, set per task) | "Due soon · Due at 6:00 PM" | Mark done · Snooze 15 min · Tomorrow |
+| At the due time, if still open | "Still not done" | Mark done · Snooze 1 h · Tomorrow |
+| Morning plan (8:00) | "7 tasks today · 2 carried over" | Plan my day |
+| Evening check-in (20:00) | "3 tasks still open" | Review · Move all to tomorrow |
 
-Change these in the app with ⚙ → Notifications.
+Turn each one on or off and change its time in ⚙ → Notifications. A reminder missed while the phone was off still arrives after it starts up, as long as it's less than 6 hours old.
 
-**App**: glass cards over a soft Material You colour backdrop. A progress card shows done,
-due soon, carried over and upcoming. **Swipe a task right to complete it, left to move it to
-tomorrow.** 🏠 pins the widget; ⚙ opens Settings (widget style, notifications, battery).
-The add/edit sheet **blurs your home screen behind it** on Android 12+ devices that support it.
+---
 
-## Build & install
+## Install
 
-### Option A: Android Studio (easiest)
-1. Install [Android Studio](https://developer.android.com/studio) and open this folder.
-2. On the phone: **Settings → About device → Version → tap "Build number" 7×** to enable Developer options.
-   Then go to **Settings → System → Developer options → USB debugging: on**.
-3. Plug in the phone, accept the prompt, select it in Android Studio and press **Run ▶**.
+### Use the APK
+1. Copy `app-release.apk` to your phone and open it.
+2. Allow **Install unknown apps** for your file manager when Android asks.
+3. A newer APK installs over the old one and keeps your data.
 
-### Option B: Command line
+### Build it yourself
+You need JDK 17+ and the Android SDK (set `sdk.dir` in `local.properties`, or open the project in Android Studio).
+
 ```bash
-./gradlew assembleDebug                       # needs JDK 17+ and the Android SDK (sdk.dir in local.properties)
-adb install app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease     # app/build/outputs/apk/release/app-release.apk (minified)
+./gradlew assembleDebug       # app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/release/app-release.apk
 ```
-`./gradlew assembleRelease` builds a smaller, minified APK. It is signed with the debug key so you
-can sideload it. Use your own key before sharing it.
+
+The release APK is signed with the debug key so it can be sideloaded. Sign it with your own key before sharing it publicly.
 
 ### Add the widget
-Long-press the home screen → **Widgets** → **Todo** → drag **Todo – Today** onto the screen. Or
-open the app and tap 🏠.
+Long-press the home screen → **Widgets** → **Todo**, then drag it onto the screen. You can also tap the widget icon at the top of the app.
 
-## OnePlus / OxygenOS tip (recommended)
-OxygenOS is aggressive about background apps. The widget is built to stay correct anyway: it
-rolls tasks over every time it draws. For reminders and the midnight refresh to arrive on time:
+### On OnePlus / OxygenOS (recommended)
+OxygenOS closes background apps aggressively. The widget always shows the right day anyway, but for reminders to arrive on time:
+1. Allow notifications when the app asks.
+2. **Settings → Apps → Todo → Battery → Allow background activity** (on some versions: *Battery usage → Unrestricted*). ⚙ → OnePlus in the app opens this page.
 
-1. Allow notifications when the app asks (Android 13+).
-2. **Settings → Apps → Todo → Battery → Allow background activity: on** (on some versions:
-   *Battery usage → Unrestricted*). There's a shortcut to this in ⚙ in the app.
+---
 
-Reminders that were missed while the phone was off are delivered after it starts up, as long as
-they're less than 6 hours old.
+## Permissions
 
-## Project layout
+| Permission | Why |
+|---|---|
+| Notifications | Reminders, morning plan and evening check-in |
+| Alarms (exact) | Reminders at the exact minute, and the midnight carry-over |
+| Microphone | Voice ideas and audio attachments (asked only when you record) |
+| Run at startup | Re-plan reminders after the phone restarts |
+
+There's no internet, storage, camera or location permission. Android's background-job library (used for the daily backup) adds the standard wake-lock and network-state permissions. The app never goes online.
+
+---
+
+## For developers
+
+**Stack:** Kotlin, Jetpack Compose (Material 3), Room, WorkManager (only for the daily backup). The widget uses plain `RemoteViews` for speed, not Glance.
+
 ```
 app/src/main/java/com/todowidget/
-├── data/        Task entity, Room DAO/DB (+ migration), TaskLists, QuickParse, TaskRepository (rules)
-├── widget/      TodoWidgetReceiver (taps) + WidgetUpdater, WidgetRenderer (RemoteViews), WidgetPaging, WidgetState
-├── notify/      ReminderPlanner (pure), ReminderScheduler (one "next alarm"), Notifier + actions, settings
-├── scheduling/  Midnight alarm + boot/time-change receiver
-├── ideas/       Ideas tab, recorder (widget mic → RecordIdeaActivity)
-├── media/       MediaRepository (private media folders, import, orphan sweep), attachment UI, thumbnails, viewer
-├── share/       ShareActivity ("Save to Todo" from the share sheet)
-├── backup/      BackupFormat (zip + JSON, pure), BackupManager (backup/restore/auto), BackupWorker (daily)
-└── ui/          MainActivity (+ settings), HistoryScreen, BackupSection, TaskEditorActivity, theme
+├── data/        Room entities, DAOs and migrations; TaskRepository (all task rules); QuickParse; History stats
+├── widget/      Widget receiver (taps), renderer (RemoteViews), paging, per-widget state
+├── notify/      Reminder planning (pure), the single "next alarm" scheduler, notifications
+├── scheduling/  Midnight alarm, boot and time-change handling
+├── ideas/       Ideas tab and the voice recorder
+├── media/       Attachment storage, import, thumbnails, viewer and picker UI
+├── share/       "Save to Todo" share target
+├── backup/      Backup format (zip + JSON), backup/restore, daily backup job
+└── ui/          Main screen, History, Settings, task sheets, theme
 ```
 
-Run the unit tests with `./gradlew testDebugUnitTest`.
-Screenshots of the widget and app are rendered without a device by Paparazzi:
-`./gradlew recordPaparazziDebug` writes them to `app/src/test/snapshots/images/`.
+```bash
+./gradlew testDebugUnitTest       # unit tests + screenshot tests
+./gradlew recordPaparazziDebug    # re-render screenshots into app/src/test/snapshots/images/
+./gradlew lintDebug
+```
+
+The screenshots in this README are rendered by those tests (Paparazzi) without a device.
+
+**Docs:**
+- [docs/APPROACH.md](docs/APPROACH.md): research, behaviour rules, architecture, the reasoning behind each version, and the roadmap
+- [docs/V7_PLAN.md](docs/V7_PLAN.md): the plan for attachments, sharing, history and backup, with the case against each choice
+- [docs/APP_BLUEPRINT.md](docs/APP_BLUEPRINT.md): a brief for building a similar offline app and widget
