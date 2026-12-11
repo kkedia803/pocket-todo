@@ -7,8 +7,7 @@ and backups you control.
 
 Everything stays on your phone. There's no account, no ads and no internet permission.
 
-Android 8.0 or newer. Tuned for the OnePlus Nord CE 3 Lite (OxygenOS 13/14), and works on any
-Android phone.
+Android 8.0 or newer. Works on any Android phone.
 
 <p>
   <img src="app/src/test/snapshots/images/com.todowidget.screens_WidgetScreenshotTest_light_light.png" width="200" alt="Widget">
