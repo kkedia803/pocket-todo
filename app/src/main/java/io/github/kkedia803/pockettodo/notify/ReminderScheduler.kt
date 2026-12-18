@@ -39,7 +39,8 @@ object ReminderScheduler {
         val prefs = NotifySettings.load(context)
         // A little slack so an alarm delivered a few seconds early still counts.
         val now = System.currentTimeMillis() + 30_000L
-        val last = lastCheck(context) ?: now
+        // If the clock was set back, the saved time can be in the future: never let it invert the window.
+        val last = minOf(lastCheck(context) ?: now, now)
         ReminderPlanner.dueBetween(tasks, prefs, last, now).forEach { Notifier.post(context, it, tasks) }
         setLastCheck(context, now)
         schedule(context, tasks, now)

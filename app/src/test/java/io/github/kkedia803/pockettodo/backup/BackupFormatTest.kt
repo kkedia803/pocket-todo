@@ -75,7 +75,7 @@ class BackupFormatTest {
     @Test fun hostileEntriesAreSkipped() {
         val bytes = ByteArrayOutputStream().also { out ->
             ZipOutputStream(out).use { z ->
-                z.putNextEntry(ZipEntry(BackupFormat.MANIFEST)); z.write(BackupFormat.encodeManifest(manifest()).toByteArray()); z.closeEntry()
+                z.putNextEntry(ZipEntry(BackupFormat.MANIFEST)); z.write(BackupFormat.encodeManifest(manifest().copy(format = 1)).toByteArray()); z.closeEntry()
                 z.putNextEntry(ZipEntry(BackupFormat.DATA)); z.write(BackupFormat.encode(BackupData(tasks, ideas, attachments)).toByteArray()); z.closeEntry()
                 z.putNextEntry(ZipEntry("files/../../escaped.txt")); z.write(1); z.closeEntry()
                 z.putNextEntry(ZipEntry("files/databases/todo.db")); z.write(1); z.closeEntry()
@@ -140,5 +140,80 @@ class BackupFormatTest {
     @Test fun anchorDayRoundTrips() {
         val t = Task(id = 9, title = "Rent", recurrence = Recurrence.MONTHLY, date = 20000, anchorDay = 31, createdAt = 1)
         assertEquals(listOf(t), BackupFormat.decode(BackupFormat.encode(BackupData(listOf(t), emptyList(), emptyList()))).tasks)
+    }
+
+    // ---------------------------------------------------------------- format 2: checksums, limits, verify
+
+    private fun sha(b: ByteArray) = java.security.MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+
+    /** A hand-built format-2 zip, so tests can break exactly one thing. */
+    private fun zipOf(
+        files: Map<String, ByteArray> = mapOf("media/images/a.jpg" to byteArrayOf(1, 2, 3, 4)),
+        checksums: Map<String, ByteArray>? = files,
+        manifest: BackupManifest = manifest().copy(tasks = tasks.size, ideas = 0, attachments = 0, files = files.size),
+        withChecksums: Boolean = true,
+    ): ByteArray = ByteArrayOutputStream().also { out ->
+        ZipOutputStream(out).use { z ->
+            z.putNextEntry(ZipEntry(BackupFormat.MANIFEST)); z.write(BackupFormat.encodeManifest(manifest).toByteArray()); z.closeEntry()
+            z.putNextEntry(ZipEntry(BackupFormat.DATA)); z.write(BackupFormat.encode(BackupData(tasks, emptyList(), emptyList())).toByteArray()); z.closeEntry()
+            files.forEach { (p, b) -> z.putNextEntry(ZipEntry("files/$p")); z.write(b); z.closeEntry() }
+            if (withChecksums) {
+                val json = org.json.JSONObject().put("files", org.json.JSONObject().also { o ->
+                    checksums!!.forEach { (p, b) -> o.put(p, org.json.JSONObject().put("size", b.size).put("sha256", sha(b))) }
+                })
+                z.putNextEntry(ZipEntry(BackupFormat.CHECKSUMS)); z.write(json.toString().toByteArray()); z.closeEntry()
+            }
+        }
+    }.toByteArray()
+
+    private fun failure(block: () -> Unit): String? = try { block(); null } catch (e: BackupException) { e.message }
+
+    @Test fun goodBackupVerifiesAndReadsBack() {
+        val bytes = backup()
+        assertEquals(manifest(), BackupFormat.verify(ByteArrayInputStream(bytes)))
+        BackupFormat.read(ByteArrayInputStream(zipOf()), tmp.newFolder("ok"))
+    }
+
+    @Test fun aFileThatDoesntMatchItsChecksumIsRejected() {
+        val bytes = zipOf(checksums = mapOf("media/images/a.jpg" to byteArrayOf(9, 9, 9, 9)))
+        val msg = failure { BackupFormat.read(ByteArrayInputStream(bytes), tmp.newFolder("x")) }
+        assertTrue(msg!!, msg.contains("damaged") && msg.contains("media/images/a.jpg"))
+    }
+
+    @Test fun aMissingChecksumListIsRejectedForFormat2() {
+        assertTrue(failure { BackupFormat.read(ByteArrayInputStream(zipOf(withChecksums = false)), tmp.newFolder("y")) }!!.contains("incomplete"))
+    }
+
+    @Test fun anExtraFileNotInTheListIsRejected() {
+        val files = mapOf("media/images/a.jpg" to byteArrayOf(1, 2, 3, 4), "media/images/sneaky.jpg" to byteArrayOf(5))
+        val bytes = zipOf(files = files, checksums = mapOf("media/images/a.jpg" to byteArrayOf(1, 2, 3, 4)))
+        assertTrue(failure { BackupFormat.read(ByteArrayInputStream(bytes), tmp.newFolder("z")) }!!.contains("damaged"))
+    }
+
+    @Test fun verifyCatchesCountsThatDontAddUp() {
+        val bytes = zipOf(manifest = manifest().copy(tasks = 99, ideas = 0, attachments = 0, files = 1))
+        assertEquals("The backup is incomplete", failure { BackupFormat.verify(ByteArrayInputStream(bytes)) })
+    }
+
+    @Test fun limitsStopOversizedBackups() {
+        val bytes = zipOf()
+        assertTrue(failure { BackupFormat.read(ByteArrayInputStream(bytes), tmp.newFolder("a"), BackupLimits(maxEntryBytes = 3)) }!!.contains("free space"))
+        assertTrue(failure { BackupFormat.read(ByteArrayInputStream(bytes), tmp.newFolder("b"), BackupLimits(maxTotalBytes = 3)) }!!.contains("free space"))
+        assertEquals("The backup has too many files", failure { BackupFormat.read(ByteArrayInputStream(bytes), tmp.newFolder("c"), BackupLimits(maxEntries = 2)) })
+    }
+
+    /** The limits count the bytes actually read, so a zip that lies about its sizes can't get past them. */
+    @Test fun aHighlyCompressedBombIsStopped() {
+        val big = ByteArray(2 * 1024 * 1024) // 2 MB of zeros compresses to a few KB
+        val bytes = zipOf(files = mapOf("media/files/bomb.bin" to big))
+        assertTrue(bytes.size < 50_000)
+        assertTrue(failure { BackupFormat.read(ByteArrayInputStream(bytes), tmp.newFolder("d"), BackupLimits(maxEntryBytes = 1024 * 1024)) }!!.contains("free space"))
+    }
+
+    @Test fun backupsAreWrittenAsFormat2WithAChecksumList() {
+        val names = mutableListOf<String>()
+        java.util.zip.ZipInputStream(ByteArrayInputStream(backup())).use { z -> generateSequence { z.nextEntry }.forEach { names += it.name } }
+        assertEquals(listOf("manifest.json", "data.json", "files/media/images/image-x.jpg", "files/ideas/idea-a.m4a", "checksums.json"), names)
+        assertEquals(2, BackupFormat.FORMAT)
     }
 }

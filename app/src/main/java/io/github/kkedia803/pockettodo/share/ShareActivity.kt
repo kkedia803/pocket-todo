@@ -53,6 +53,8 @@ import io.github.kkedia803.pockettodo.data.OwnerType
 import io.github.kkedia803.pockettodo.data.TaskRepository
 import io.github.kkedia803.pockettodo.ideas.rememberIdeaPlayer
 import io.github.kkedia803.pockettodo.media.AttachmentStrip
+import io.github.kkedia803.pockettodo.media.ImportLimits
+import io.github.kkedia803.pockettodo.media.importMessage
 import io.github.kkedia803.pockettodo.media.MediaRepository
 import io.github.kkedia803.pockettodo.media.StagedMedia
 import io.github.kkedia803.pockettodo.media.item
@@ -110,18 +112,25 @@ class ShareActivity : ComponentActivity() {
         }
     }
 
-    private fun importAll(uris: List<Uri>) {
-        if (uris.isEmpty()) return
+    private fun importAll(all: List<Uri>) {
+        if (all.isEmpty()) return
+        val uris = all.take(ImportLimits.MAX_FILES_PER_BATCH)
+        ui.failed += all.size - uris.size // the extra files are skipped
         ui.pending = uris.size
         lifecycleScope.launch {
+            var firstProblem: String? = if (all.size > uris.size) "Only the first ${uris.size} of ${all.size} files were added." else null
             uris.forEach { uri ->
                 ui.progress = 0f
                 runCatching { media.import(uri) { ui.progress = it } }
                     .onSuccess { ui.staged = ui.staged + it }
-                    .onFailure { ui.failed += 1 }
+                    .onFailure { e ->
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        ui.failed += 1
+                        if (firstProblem == null) firstProblem = e.importMessage()
+                    }
                 ui.pending -= 1
             }
-            if (ui.failed > 0) Toast.makeText(this@ShareActivity, "${ui.failed} item(s) couldn't be read", Toast.LENGTH_SHORT).show()
+            firstProblem?.let { Toast.makeText(this@ShareActivity, it, Toast.LENGTH_LONG).show() }
         }
     }
 

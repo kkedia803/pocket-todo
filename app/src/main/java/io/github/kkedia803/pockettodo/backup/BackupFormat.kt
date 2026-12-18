@@ -9,9 +9,11 @@ import io.github.kkedia803.pockettodo.data.Task
 import io.github.kkedia803.pockettodo.data.TaskStatus
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import java.security.MessageDigest
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -26,6 +28,21 @@ data class BackupData(
     val attachments: List<Attachment>,
     val prefs: Map<String, Map<String, Any>> = emptyMap(),
 )
+
+/** One file in a backup, with its size and SHA-256 (hex). */
+data class BackupFile(val path: String, val size: Long, val sha256: String)
+
+/** Ceilings while reading a backup, so a corrupt or hostile zip can't fill the disk or the memory. */
+class BackupLimits(
+    val maxTotalBytes: Long = Long.MAX_VALUE,
+    val maxEntryBytes: Long = MAX_ENTRY_BYTES,
+    val maxEntries: Int = MAX_ENTRIES,
+) {
+    companion object {
+        const val MAX_ENTRY_BYTES = 4L * 1024 * 1024 * 1024
+        const val MAX_ENTRIES = 50_000
+    }
+}
 
 data class BackupManifest(
     val format: Int,
@@ -48,14 +65,18 @@ data class BackupManifest(
  * No Android types here, so it runs in plain unit tests.
  */
 object BackupFormat {
-    const val FORMAT = 1
+    /** 2 adds per-file checksums (checksums.json). The app still reads format 1 (no checksums to verify). */
+    const val FORMAT = 2
 
     /** Written into every manifest. Backups from the app's earlier name ("todo-widget", v1 to v7) still restore. */
     const val APP_ID = "pocket-todo"
     private val ACCEPTED_APP_IDS = setOf(APP_ID, "todo-widget")
     const val MANIFEST = "manifest.json"
     const val DATA = "data.json"
+    const val CHECKSUMS = "checksums.json"
     private const val FILES = "files/"
+    private const val MAX_JSON_BYTES = 64 * 1024 * 1024
+    private const val TOO_BIG = "There isn't enough free space to restore this backup"
 
     /** The only folders a backup may write into (relative to the app's files dir). */
     val ALLOWED_DIRS = listOf("media/images", "media/videos", "media/audio", "media/files", "ideas")
@@ -78,12 +99,25 @@ object BackupFormat {
             zip.setLevel(Deflater.BEST_SPEED) // photos and video are already compressed
             zip.putNextEntry(ZipEntry(MANIFEST)); zip.write(encodeManifest(manifest).toByteArray()); zip.closeEntry()
             zip.putNextEntry(ZipEntry(DATA)); zip.write(encode(data).toByteArray()); zip.closeEntry()
+            val written = ArrayList<BackupFile>(files.size)
+            val buf = ByteArray(64 * 1024)
             for ((rel, file) in files) {
                 require(isSafePath(rel)) { "bad path $rel" }
                 zip.putNextEntry(ZipEntry(FILES + rel).apply { time = file.lastModified() })
-                file.inputStream().use { it.copyTo(zip) }
+                val md = MessageDigest.getInstance("SHA-256")
+                var size = 0L
+                file.inputStream().use { input ->
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        md.update(buf, 0, n); zip.write(buf, 0, n); size += n
+                    }
+                }
                 zip.closeEntry()
+                written += BackupFile(rel, size, hex(md.digest()))
             }
+            // Last, because the checksums are computed while the files stream past.
+            zip.putNextEntry(ZipEntry(CHECKSUMS)); zip.write(encodeChecksums(written).toByteArray()); zip.closeEntry()
         }
     }
 
@@ -92,47 +126,138 @@ object BackupFormat {
         ZipInputStream(input.buffered()).use { zip ->
             while (true) {
                 val e = zip.nextEntry ?: break
-                if (e.name == MANIFEST) return checkFormat(decodeManifest(zip.readBytes().decodeToString()))
+                if (e.name == MANIFEST) return checkFormat(decodeManifest(readSmall(zip).decodeToString()))
             }
         }
         throw BackupException("This isn't a Pocket Todo backup")
     }
 
     /**
-     * Reads a whole backup, unpacking files into [dest] (which should be an empty folder).
+     * Reads a whole backup, unpacking files into [dest] (which should be an empty folder) and verifying
+     * every file against the stored checksums. Nothing outside [dest] is touched.
      * Entries that aren't ours, or that try to escape [dest], are skipped.
+     * @throws BackupException if the backup is damaged, tampered with, too big for [limits], or not ours
      */
-    fun read(input: InputStream, dest: File): Pair<BackupManifest, BackupData> {
+    fun read(input: InputStream, dest: File, limits: BackupLimits = BackupLimits()): Pair<BackupManifest, BackupData> {
+        val r = scan(input, dest, limits)
+        return r.manifest to r.data
+    }
+
+    /**
+     * Checks that a backup is complete and intact, without unpacking it: every file's size and SHA-256 match,
+     * and the counts in the manifest match what's inside. Used right after writing a backup.
+     */
+    fun verify(input: InputStream, limits: BackupLimits = BackupLimits()): BackupManifest {
+        val r = scan(input, null, limits)
+        val m = r.manifest
+        if (m.tasks != r.data.tasks.size || m.ideas != r.data.ideas.size || m.attachments != r.data.attachments.size ||
+            m.files != r.files.size
+        ) throw BackupException("The backup is incomplete")
+        return m
+    }
+
+    private class Scan(val manifest: BackupManifest, val data: BackupData, val files: List<BackupFile>)
+
+    /** Single pass over the zip. With [dest] null the file bytes are checked and thrown away. */
+    private fun scan(input: InputStream, dest: File?, limits: BackupLimits): Scan {
         var manifest: BackupManifest? = null
         var data: BackupData? = null
-        val root = dest.canonicalFile
+        var expected: Map<String, BackupFile>? = null
+        val seen = LinkedHashMap<String, BackupFile>()
+        val root = dest?.canonicalFile
+        var entries = 0
+        var total = 0L
+        val buf = ByteArray(64 * 1024)
         ZipInputStream(input.buffered()).use { zip ->
             while (true) {
                 val e = zip.nextEntry ?: break
+                if (++entries > limits.maxEntries) throw BackupException("The backup has too many files")
                 when {
                     e.isDirectory -> Unit
-                    e.name == MANIFEST -> manifest = checkFormat(decodeManifest(zip.readBytes().decodeToString()))
-                    e.name == DATA -> data = decode(zip.readBytes().decodeToString())
+                    e.name == MANIFEST -> manifest = checkFormat(decodeManifest(readSmall(zip).decodeToString()))
+                    e.name == DATA -> data = decode(readSmall(zip).decodeToString())
+                    e.name == CHECKSUMS -> expected = decodeChecksums(readSmall(zip).decodeToString())
                     e.name.startsWith(FILES) -> {
                         val rel = e.name.removePrefix(FILES)
                         if (!isSafePath(rel)) continue
-                        val target = File(root, rel).canonicalFile
-                        if (!target.path.startsWith(root.path + File.separator)) continue
-                        target.parentFile?.mkdirs()
-                        target.outputStream().use { zip.copyTo(it) }
+                        if (rel in seen) throw BackupException("The backup is damaged")
+                        val target = root?.let { File(it, rel).canonicalFile }
+                        if (target != null) {
+                            if (!target.path.startsWith(root.path + File.separator)) continue
+                            target.parentFile?.mkdirs()
+                        }
+                        val md = MessageDigest.getInstance("SHA-256")
+                        var size = 0L
+                        (target?.outputStream() ?: NullOutput).use { out ->
+                            while (true) {
+                                val n = zip.read(buf)
+                                if (n < 0) break
+                                size += n; total += n
+                                // Count real bytes: a zip's declared sizes can lie.
+                                if (size > limits.maxEntryBytes || total > limits.maxTotalBytes) throw BackupException(TOO_BIG)
+                                md.update(buf, 0, n); out.write(buf, 0, n)
+                            }
+                        }
+                        seen[rel] = BackupFile(rel, size, hex(md.digest()))
                     }
                 }
             }
         }
         val m = manifest ?: throw BackupException("This isn't a Pocket Todo backup")
         val d = data ?: throw BackupException("The backup is incomplete")
-        return m to d
+        if (m.format >= 2) {
+            val want = expected ?: throw BackupException("The backup is incomplete")
+            if (want.keys != seen.keys) throw BackupException("The backup is damaged: its files don't match its list")
+            seen.forEach { (path, got) ->
+                if (want.getValue(path) != got) throw BackupException("The backup is damaged: $path doesn't match")
+            }
+        }
+        return Scan(m, d, seen.values.toList())
+    }
+
+    /** Small JSON entries only: a hostile zip can't make us buffer gigabytes. */
+    private fun readSmall(zip: InputStream): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(8 * 1024)
+        var total = 0
+        while (true) {
+            val n = zip.read(buf)
+            if (n < 0) break
+            total += n
+            if (total > MAX_JSON_BYTES) throw BackupException("The backup is damaged")
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
     }
 
     private fun checkFormat(m: BackupManifest): BackupManifest {
         if (m.format > FORMAT) throw BackupException("This backup is from a newer version of the app. Update the app, then restore.")
         if (m.format < 1) throw BackupException("This isn't a Pocket Todo backup")
         return m
+    }
+
+    private object NullOutput : OutputStream() {
+        override fun write(b: Int) = Unit
+        override fun write(b: ByteArray, off: Int, len: Int) = Unit
+    }
+
+    private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
+
+    private fun encodeChecksums(files: List<BackupFile>): String = JSONObject().put(
+        "files",
+        JSONObject().also { o -> files.forEach { o.put(it.path, JSONObject().put("size", it.size).put("sha256", it.sha256)) } },
+    ).toString()
+
+    private fun decodeChecksums(s: String): Map<String, BackupFile> {
+        try {
+            val o = JSONObject(s).getJSONObject("files")
+            return o.keys().asSequence().associateWith { path ->
+                val f = o.getJSONObject(path)
+                BackupFile(path, f.getLong("size"), f.getString("sha256"))
+            }
+        } catch (e: Exception) {
+            throw BackupException("The backup is damaged")
+        }
     }
 
     // ------------------------------------------------------------------ json

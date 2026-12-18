@@ -98,6 +98,7 @@ import androidx.lifecycle.lifecycleScope
 import io.github.kkedia803.pockettodo.data.Attachment
 import io.github.kkedia803.pockettodo.data.Idea
 import io.github.kkedia803.pockettodo.data.OwnerType
+import io.github.kkedia803.pockettodo.backup.BackupManager
 import io.github.kkedia803.pockettodo.media.MediaRepository
 import io.github.kkedia803.pockettodo.media.item
 import io.github.kkedia803.pockettodo.data.IdeaRepository
@@ -132,6 +133,8 @@ class MainActivity : ComponentActivity() {
         Notifier.createChannels(this)
         // Remove media copies left behind if the app was killed while a sheet was open (older than a day).
         lifecycleScope.launch { MediaRepository.get(this@MainActivity).sweepOrphans() }
+        // ...and a half-unpacked restore, if the app was killed while restoring.
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { BackupManager.get(this@MainActivity).cleanLeftovers() }
         setContent { TodoTheme { AppRoot() } }
     }
 

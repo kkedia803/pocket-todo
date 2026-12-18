@@ -17,46 +17,11 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 /**
- * Widget provider. Taps arrive here as direct broadcasts and are answered with an immediate
- * RemoteViews update, with no job queue and no trampoline activity.
+ * Widget provider: only the callbacks the launcher sends (placed, resized, removed, updated).
+ * Taps are handled by [WidgetActionReceiver], which is not exported, so other apps can't send them.
  * (Class name kept from v1/v2 so widgets already on the home screen keep working.)
  */
 class TodoWidgetReceiver : AppWidgetProvider() {
-
-    override fun onReceive(context: Context, intent: Intent) {
-        val action = intent.action
-        if (action !in OWN_ACTIONS) {
-            super.onReceive(context, intent)
-            return
-        }
-        val widgetId = intent.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-        val taskId = intent.getLongExtra(EXTRA_TASK_ID, -1L)
-        val arg = intent.getIntExtra(EXTRA_ARG, 0)
-        async {
-            when (action) {
-                // UI-only changes: no database access, redraw from the in-memory snapshot.
-                ACTION_SET_FILTER -> {
-                    WidgetState.setFilter(context, widgetId, TaskFilter.entries.getOrElse(arg) { TaskFilter.TODAY })
-                    WidgetUpdater.update(context, widgetId)
-                }
-                ACTION_CYCLE -> {
-                    WidgetState.setFilter(context, widgetId, WidgetState.filter(context, widgetId).next())
-                    WidgetUpdater.update(context, widgetId)
-                }
-                ACTION_PAGE -> {
-                    WidgetState.setPage(context, widgetId, WidgetState.page(context, widgetId) + arg)
-                    WidgetUpdater.update(context, widgetId)
-                }
-                ACTION_TOGGLE_COMPLETED -> {
-                    WidgetState.toggleShowDone(context, widgetId)
-                    WidgetUpdater.update(context, widgetId)
-                }
-                // Data changes: the repository writes, then redraws every widget.
-                ACTION_TOGGLE -> TaskRepository.get(context).toggleDone(taskId)
-                ACTION_DEFER -> TaskRepository.get(context).deferToTomorrow(taskId)
-            }
-        }
-    }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         DayChangeScheduler.schedule(context)
@@ -83,20 +48,8 @@ class TodoWidgetReceiver : AppWidgetProvider() {
         }
     }
 
-    companion object {
-        const val ACTION_TOGGLE = "io.github.kkedia803.pockettodo.widget.TOGGLE"
-        const val ACTION_DEFER = "io.github.kkedia803.pockettodo.widget.DEFER"
-        const val ACTION_SET_FILTER = "io.github.kkedia803.pockettodo.widget.SET_FILTER"
-        const val ACTION_CYCLE = "io.github.kkedia803.pockettodo.widget.CYCLE"
-        const val ACTION_PAGE = "io.github.kkedia803.pockettodo.widget.PAGE"
-        const val ACTION_TOGGLE_COMPLETED = "io.github.kkedia803.pockettodo.widget.TOGGLE_COMPLETED"
-        private val OWN_ACTIONS = setOf(ACTION_TOGGLE, ACTION_DEFER, ACTION_SET_FILTER, ACTION_CYCLE, ACTION_PAGE, ACTION_TOGGLE_COMPLETED)
-
-        const val EXTRA_WIDGET_ID = "widget_id"
-        const val EXTRA_TASK_ID = "task_id"
-        const val EXTRA_ARG = "arg"
-
-        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private companion object {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
 }
 

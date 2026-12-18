@@ -42,6 +42,13 @@ to remove legacy baggage before anyone depends on it.
 
 ## Phase B: security and data-integrity fixes
 
+**Status: done** for S1, S2, S3, S4, R1, R2, R3 and B2. S10 (dependency update) moves to Phase D with the CI work, and S11/S12 to Phase F. Notes on what was built:
+- **S1/S2:** `WidgetActionReceiver` (not exported) handles taps, after `WidgetActionRules.validate` (widget must exist, task id real, arguments in range). `DayChangeReceiver` is not exported. Confirmed in the release APK's manifest.
+- **S3:** `ImportLimits` (500 MB per file, 100 MB free-space headroom, 20 files per batch, copy cut off by real bytes, partial copies deleted) with plain-language messages.
+- **S4/R3:** backup **format 2** adds `checksums.json` (size and SHA-256 per file, written last). Restore verifies every file before touching any data, and caps entries, entry size and total size by the free space. Every backup (manual and automatic) is re-read and checked after writing; Settings shows "Last checked backup". Format 1 backups (including the golden v7 file) still restore.
+- **R1/R2:** backup reads the three tables in one transaction. Restore is now: unpack and verify into staging, write a safety copy, move files in, replace the rows in one transaction, delete unreferenced files. A crash at any point leaves an app that opens.
+- **B2:** the reminder window can no longer be inverted by a clock set back (clamped, with tests). On inspection the old code did not skip reminders (an inverted window was already empty), so this is a safety clamp, not a bug fix.
+
 | # | Issue | Fix | Proof | Effort |
 |---|---|---|---|---|
 | **S1** | The exported widget receiver also accepts the widget's own action intents, so any app can complete or defer your tasks | Split in two. `TodoWidgetReceiver` (exported) keeps only provider callbacks (`onUpdate`, `onAppWidgetOptionsChanged`, `onEnabled`, `onDeleted`). New `WidgetActionReceiver` (`exported="false"`) handles `TOGGLE`, `DEFER`, `SET_FILTER`, `CYCLE`, `PAGE`, `TOGGLE_COMPLETED`. `WidgetRenderer.broadcast()` (line ≈315) targets the new class. Also validate inputs: the widget id must be one of `AppWidgetManager.getAppWidgetIds`, the task id must exist, and `arg` must be in range | Instrumented test: `getReceiverInfo(...).exported` is false for the action receiver; sending the action from the test app is rejected; tapping a ring on an emulator still works | M |

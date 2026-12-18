@@ -50,4 +50,20 @@ class ReminderPlannerTest {
         val t = report.copy(snoozeUntil = at(11, 15))
         assertEquals(ReminderEvent(at(11, 15), EventKind.SNOOZE, 7), ReminderPlanner.next(listOf(t), noDaily, at(11), zone))
     }
+
+    /** The user (or the network) sets the clock back: an inverted window must be empty, not an error. */
+    @Test fun clockSetBackGivesNoEventsAndNoCrash() {
+        val prefs = NotifyPrefs()
+        assertEquals(emptyList<ReminderEvent>(), ReminderPlanner.dueBetween(listOf(report), prefs, at(12), at(9), zone))
+        // Once the window is sane again, the reminder fires normally and only once.
+        val events = ReminderPlanner.dueBetween(listOf(report), noDaily, at(9), at(10, 45), zone)
+        assertEquals(listOf(ReminderEvent(at(10, 30), EventKind.REMINDER, 7)), events)
+    }
+
+    /** A phone off for days: only recent reminders (under 6 hours old) are shown, not a pile of old ones. */
+    @Test fun longGapOnlyShowsRecentEvents() {
+        val old = report.copy(id = 8, date = today.minusDays(3).toEpochDay())
+        val events = ReminderPlanner.dueBetween(listOf(old, report), noDaily, at(0, day = today.minusDays(4)), at(11, 5), zone)
+        assertEquals(listOf(7L), events.map { it.taskId })
+    }
 }

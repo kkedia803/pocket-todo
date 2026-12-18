@@ -106,7 +106,7 @@ internal fun BackupSettingsSection() {
         if (uri == null) return@rememberLauncherForActivityResult
         busy = "Backing up…"
         scope.launch {
-            try { toast("Backed up " + summary(backup.backupTo(uri))) } catch (e: Exception) { fail(e) }
+            try { toast("Backed up and checked: " + summary(backup.backupTo(uri))) } catch (e: Exception) { fail(e) }
             busy = null
         }
     }
@@ -127,7 +127,13 @@ internal fun BackupSettingsSection() {
     }
 
     SectionHeader("Backup")
-    SettingValue("Back up now", "Tasks, history, ideas, attachments and settings in one file. Choose Drive to keep it off the phone.", "") {
+    val verified = BackupSettings.lastVerified(context).takeIf { it > 0 }
+    SettingValue(
+        "Back up now",
+        "Tasks, history, ideas, attachments and settings in one file. Choose Drive to keep it off the phone." +
+            (verified?.let { "\nLast checked backup: ${whenText(context, it)}" } ?: ""),
+        "",
+    ) {
         create.launch(BackupManager.suggestedName())
     }
     SettingDivider()

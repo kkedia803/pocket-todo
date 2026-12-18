@@ -122,6 +122,19 @@ fun MediaRepository.item(a: Attachment) =
 fun StagedMedia.item() =
     MediaItem(-(2_000_000_000L + abs(file.name.hashCode().toLong())), file, kind, mimeType, displayName, sizeBytes, durationMs, staged = this)
 
+/** A short, plain explanation for the person who tried to add the file. */
+fun Throwable.importMessage(): String {
+    val e = this as? ImportException ?: return "Couldn't add that file"
+    val name = e.displayName?.let { "\"$it\"" } ?: "That file"
+    return when (e.problem) {
+        ImportProblem.TOO_LARGE ->
+            if (e.sizeBytes > 0) "$name is ${formatSize(e.sizeBytes)}. The limit is ${formatSize(e.limitBytes)}."
+            else "$name is too large. The limit is ${formatSize(e.limitBytes)}."
+        ImportProblem.NO_SPACE -> "Not enough free space on the phone to add $name"
+        ImportProblem.UNREADABLE -> "Couldn't read $name"
+    }
+}
+
 fun formatSize(bytes: Long): String = when {
     bytes < 1024 -> "$bytes B"
     bytes < 1024 * 1024 -> "%.0f KB".format(bytes / 1024.0)
@@ -391,14 +404,21 @@ fun rememberMediaPicker(onAdded: (StagedMedia) -> Unit): MediaPicker {
     var recording by remember { mutableStateOf(false) }
     var cameraPath by rememberSaveable { mutableStateOf<String?>(null) }
 
-    fun importAll(uris: List<android.net.Uri>) {
-        if (uris.isEmpty()) return
+    fun importAll(all: List<android.net.Uri>) {
+        if (all.isEmpty()) return
+        val uris = all.take(ImportLimits.MAX_FILES_PER_BATCH)
+        if (all.size > uris.size) {
+            Toast.makeText(context, "Added the first ${uris.size} of ${all.size} files", Toast.LENGTH_LONG).show()
+        }
         busy += uris.size
         scope.launch {
             uris.forEach { uri ->
                 runCatching { repo.import(uri) }
                     .onSuccess(onAdded)
-                    .onFailure { Toast.makeText(context, "Couldn't add that file", Toast.LENGTH_SHORT).show() }
+                    .onFailure { e ->
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        Toast.makeText(context, e.importMessage(), Toast.LENGTH_LONG).show()
+                    }
                 busy -= 1
             }
         }

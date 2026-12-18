@@ -10,11 +10,16 @@ import io.github.kkedia803.pockettodo.data.Attachment
 import io.github.kkedia803.pockettodo.data.MediaKind
 import io.github.kkedia803.pockettodo.data.OwnerType
 import io.github.kkedia803.pockettodo.data.TodoDatabase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.util.UUID
+import kotlin.coroutines.coroutineContext
 
 /**
  * A file copied into private storage but not yet linked to a task or idea (e.g. while the
@@ -56,27 +61,31 @@ class MediaRepository private constructor(private val context: Context) {
         val resolver = context.contentResolver
         val mime = resolver.getType(uri) ?: guessMime(uri.lastPathSegment) ?: "application/octet-stream"
         val (name, declaredSize) = queryNameAndSize(resolver, uri)
+        ImportLimits.checkBeforeCopy(name, declaredSize, context.filesDir.usableSpace)
         val kind = MediaKind.fromMime(mime)
         val ext = extensionFor(mime, name)
         val target = File(dir(kind), "${kind.name.lowercase()}-${UUID.randomUUID()}$ext")
+        val job = coroutineContext[Job]
         try {
-            val input = resolver.openInputStream(uri) ?: error("Can't open $uri")
+            val input = resolver.openInputStream(uri) ?: throw ImportException(ImportProblem.UNREADABLE, name, declaredSize)
             input.use { inp ->
                 target.outputStream().use { out ->
-                    val buf = ByteArray(64 * 1024)
-                    var copied = 0L
-                    while (true) {
-                        val n = inp.read(buf)
-                        if (n < 0) break
-                        out.write(buf, 0, n)
-                        copied += n
+                    ImportLimits.copy(inp, out, name) { copied ->
+                        job?.ensureActive() // stop copying if the sheet was closed
                         if (declaredSize > 0) onProgress((copied.toFloat() / declaredSize).coerceAtMost(1f))
                     }
                 }
             }
+        } catch (e: CancellationException) {
+            target.delete(); throw e
+        } catch (e: ImportException) {
+            target.delete(); throw e
+        } catch (e: IOException) {
+            target.delete()
+            throw ImportException(if (ImportLimits.isOutOfSpace(e)) ImportProblem.NO_SPACE else ImportProblem.UNREADABLE, name, declaredSize)
         } catch (e: Exception) {
             target.delete()
-            throw e
+            throw ImportException(ImportProblem.UNREADABLE, name, declaredSize)
         }
         StagedMedia(target, kind, mime, name ?: target.name, target.length(), durationOf(target, kind))
     }

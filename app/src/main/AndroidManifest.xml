@@ -94,9 +94,15 @@
                 android:resource="@xml/todo_widget_info" />
         </receiver>
 
+        <!-- Widget taps. Not exported: only our own PendingIntents can reach it, so other apps can't send taps. -->
+        <receiver
+            android:name=".widget.WidgetActionReceiver"
+            android:exported="false" />
+
+        <!-- Boot, time and update broadcasts come from the system, which can reach non-exported receivers. -->
         <receiver
             android:name=".scheduling.DayChangeReceiver"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

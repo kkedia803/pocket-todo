@@ -124,15 +124,15 @@ object WidgetRenderer {
         if (showCompleted) {
             rv.setTextViewText(R.id.completed_text, "Completed · $doneCount")
             rv.setImageViewResource(R.id.completed_icon, if (showDone) R.drawable.wg_chevron_up else R.drawable.wg_chevron_down)
-            rv.click(R.id.completed, broadcast(c, TodoWidgetReceiver.ACTION_TOGGLE_COMPLETED, id))
+            rv.click(R.id.completed, broadcast(c, WidgetActionReceiver.ACTION_TOGGLE_COMPLETED, id))
         }
         rv.setViewVisibility(R.id.pager, if (showPager) View.VISIBLE else View.GONE)
         if (showPager) {
             rv.setTextViewText(R.id.page, "${page + 1} / ${pages.size}")
             rv.setInt(R.id.prev, "setImageAlpha", if (page > 0) 255 else 90)
             rv.setInt(R.id.next, "setImageAlpha", if (page < pages.size - 1) 255 else 90)
-            rv.click(R.id.prev, broadcast(c, TodoWidgetReceiver.ACTION_PAGE, id, arg = -1))
-            rv.click(R.id.next, broadcast(c, TodoWidgetReceiver.ACTION_PAGE, id, arg = 1))
+            rv.click(R.id.prev, broadcast(c, WidgetActionReceiver.ACTION_PAGE, id, arg = -1))
+            rv.click(R.id.next, broadcast(c, WidgetActionReceiver.ACTION_PAGE, id, arg = 1))
         }
         return rv
     }
@@ -143,7 +143,7 @@ object WidgetRenderer {
         rv.setTextViewText(viewId, if (sel) bold(label) else label)
         rv.setInt(viewId, "setBackgroundResource", if (sel) R.drawable.wg_tab_selected else 0)
         textColor(rv, ctx.context, viewId, if (sel) R.color.c_ink else R.color.c_dim)
-        rv.click(viewId, broadcast(ctx.context, TodoWidgetReceiver.ACTION_SET_FILTER, ctx.widgetId, arg = f.ordinal))
+        rv.click(viewId, broadcast(ctx.context, WidgetActionReceiver.ACTION_SET_FILTER, ctx.widgetId, arg = f.ordinal))
     }
 
     /** Mirrors taskRow(): whether the row shows a due line and/or a meta line (for paging). */
@@ -163,7 +163,7 @@ object WidgetRenderer {
 
         rv.setImageViewResource(R.id.ring, ringRes(task))
         rv.setContentDescription(R.id.ring_hit, if (done) "Mark ${task.title} not done" else "Complete ${task.title}")
-        rv.click(R.id.ring_hit, broadcast(c, TodoWidgetReceiver.ACTION_TOGGLE, ctx.widgetId, task.id))
+        rv.click(R.id.ring_hit, broadcast(c, WidgetActionReceiver.ACTION_TOGGLE, ctx.widgetId, task.id))
 
         rv.setTextViewText(R.id.title, when {
             done -> SpannableString(task.title).apply { setSpan(StrikethroughSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
@@ -197,7 +197,7 @@ object WidgetRenderer {
         if (showDefer && task.status == TaskStatus.ACTIVE) {
             rv.setViewVisibility(R.id.defer, View.VISIBLE)
             rv.setContentDescription(R.id.defer, "Move ${task.title} to tomorrow")
-            rv.click(R.id.defer, broadcast(c, TodoWidgetReceiver.ACTION_DEFER, ctx.widgetId, task.id))
+            rv.click(R.id.defer, broadcast(c, WidgetActionReceiver.ACTION_DEFER, ctx.widgetId, task.id))
         } else {
             rv.setViewVisibility(R.id.defer, View.INVISIBLE)
         }
@@ -230,7 +230,7 @@ object WidgetRenderer {
             open.isNotEmpty() -> "${open.size} left"
             else -> "All done"
         })
-        rv.click(R.id.title_box, broadcast(c, TodoWidgetReceiver.ACTION_CYCLE, ctx.widgetId))
+        rv.click(R.id.title_box, broadcast(c, WidgetActionReceiver.ACTION_CYCLE, ctx.widgetId))
         rv.click(R.id.add, addIntent(c, filter))
 
         rv.removeAllViews(R.id.list)
@@ -247,7 +247,7 @@ object WidgetRenderer {
                 rv.addView(R.id.list, RemoteViews(c.packageName, R.layout.widget_row_compact).apply {
                     setImageViewResource(R.id.ring, ringRes(t))
                     setContentDescription(R.id.ring_hit, "Complete ${t.title}")
-                    click(R.id.ring_hit, broadcast(c, TodoWidgetReceiver.ACTION_TOGGLE, ctx.widgetId, t.id))
+                    click(R.id.ring_hit, broadcast(c, WidgetActionReceiver.ACTION_TOGGLE, ctx.widgetId, t.id))
                     setTextViewText(R.id.title, if (t.priority == Priority.HIGH) bold(t.title) else t.title)
                     click(R.id.title, editIntent(c, t.id))
                 })
@@ -280,7 +280,7 @@ object WidgetRenderer {
             rv.setViewVisibility(R.id.ring_hit, View.VISIBLE)
             rv.setImageViewResource(R.id.ring, ringRes(next))
             rv.setContentDescription(R.id.ring_hit, "Complete ${next.title}")
-            rv.click(R.id.ring_hit, broadcast(c, TodoWidgetReceiver.ACTION_TOGGLE, ctx.widgetId, next.id))
+            rv.click(R.id.ring_hit, broadcast(c, WidgetActionReceiver.ACTION_TOGGLE, ctx.widgetId, next.id))
             val due = dueLine(ctx, next)
             rv.setTextViewText(R.id.label, if (due != null) due.first.let { if (due.second) it else "Due $it" } else "Next up · ${open.size} left")
             textColor(rv, c, R.id.label, when { due == null -> R.color.c_dim; due.second -> R.color.c_red; else -> R.color.c_amber })
@@ -313,13 +313,13 @@ object WidgetRenderer {
     }
 
     private fun broadcast(c: Context, action: String, widgetId: Int, taskId: Long = -1L, arg: Int = 0): PendingIntent? {
-        val intent = Intent(c, TodoWidgetReceiver::class.java)
+        val intent = Intent(c, WidgetActionReceiver::class.java)
             .setAction(action)
             // Unique data → a distinct PendingIntent per widget / action / task / argument.
             .setData(Uri.parse("pockettodo://w/$widgetId/$action/$taskId/$arg"))
-            .putExtra(TodoWidgetReceiver.EXTRA_WIDGET_ID, widgetId)
-            .putExtra(TodoWidgetReceiver.EXTRA_TASK_ID, taskId)
-            .putExtra(TodoWidgetReceiver.EXTRA_ARG, arg)
+            .putExtra(WidgetActionReceiver.EXTRA_WIDGET_ID, widgetId)
+            .putExtra(WidgetActionReceiver.EXTRA_TASK_ID, taskId)
+            .putExtra(WidgetActionReceiver.EXTRA_ARG, arg)
         return PendingIntent.getBroadcast(c, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
