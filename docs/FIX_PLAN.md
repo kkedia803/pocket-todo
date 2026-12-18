@@ -22,6 +22,8 @@ Effort: **S** ≤ 2 h, **M** ≈ half a day, **L** ≈ 1 to 2 days (my working t
 
 ## Phase A: identity reset (do first; it's cheap now and impossible after launch)
 
+**Status: done** (commit `de1ff3f`): A1 to A4 complete, plus **B1** (monthly repeat drift) because the baseline reset made the new column free. A5 is a visual check on a phone; A6 is done on GitHub (repo renamed to `pocket-todo`; the `main` branch still needs to be brought up to date).
+
 A new application ID is a **new app**, so nothing installed today can "upgrade" to it, and that frees us
 to remove legacy baggage before anyone depends on it.
 
