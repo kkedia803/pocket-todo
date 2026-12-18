@@ -14,7 +14,7 @@ Effort: **S** ≤ 2 h, **M** ≈ half a day, **L** ≈ 1 to 2 days (my working t
 | # | Decision | My default |
 |---|---|---|
 | D1 | **Application ID** (permanent once public) | `io.github.kkedia803.pockettodo`. Needs no domain, and is accepted by F-Droid and IzzyOnDroid. If you'd rather buy `pockettodo.app`, use `app.pockettodo` instead. |
-| D2 | **Licence** | GPL-3.0-or-later (see the comparison in chat) |
+| D2 | **Licence** | **MIT (decided).** `LICENSE` added. |
 | D3 | **Repo name** | `pocket-todo` (rename on GitHub; old URLs redirect) |
 | D4 | **Version** | `1.0.0-beta.1`, `versionCode 1` (it's a new app id, so the old counter no longer matters) |
 
@@ -108,8 +108,8 @@ using a memory-hard KDF, versioned header), app lock (biometric + `FLAG_SECURE`)
 
 ## Phase F: repository and legal files
 
-`LICENSE` (+ SPDX header in each source file), third-party licence screen (AboutLibraries, no Google
-services), `SECURITY.md`, `CONTRIBUTING.md` (DCO sign-off, not a CLA), `CODE_OF_CONDUCT.md`,
+`LICENSE` (MIT, added; optional `SPDX-License-Identifier: MIT` header per source file), third-party licence screen (AboutLibraries, no Google
+services), `SECURITY.md`, `CONTRIBUTING.md` (under MIT, contributions are licensed on the same terms by GitHub's Terms of Service, so no CLA; a DCO sign-off is optional), `CODE_OF_CONDUCT.md`,
 `.github/ISSUE_TEMPLATE/` forms (bug with fields for phone, OEM, Android and app version, and the problem
 log; feature request), PR template, `CODEOWNERS`, `CHANGELOG.md`, `fastlane/metadata/android/en-US/`, a
 `PRIVACY.md` page, and a trademark note ("Pocket Todo" name and logo: forks must use another name).
@@ -137,7 +137,7 @@ A (identity) ─┬─> B (security/integrity) ─┬─> D1–D3 (CI + signing 
 | 6 | D2 signing + D3 release workflow | **you generate the key, add secrets** |
 | 7 | R7 scale + D8 benchmarks; D5 instrumented tests | |
 | 8 | E1–E5 | |
-| 9 | F repo files, then tag `v1.0.0-beta.1` | licence, GitHub settings |
+| 9 | F repo files, then tag `v1.0.0-beta.1` | GitHub settings |
 
 Rough total: **A 0.5 day, B 2 to 3 days, C 2 days, D 3 days, E 3 days, F 0.5 day**, about 2 to 3 weeks of
 focused work. The earliest **safe public beta** is after steps 1 to 6 and F (about 1 week), with E and R7

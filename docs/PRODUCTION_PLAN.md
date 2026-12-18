@@ -224,7 +224,7 @@ Today: 51 JVM tests (pure logic + Paparazzi screenshots), no instrumented tests,
 Missing today: `LICENSE`, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, issue and PR
 templates, `CHANGELOG.md`, CI, `.github/`, store metadata.
 
-1. **Licence (your decision).** Without one, nobody may legally use or copy the code.
+1. **Licence: MIT (decided; see `LICENSE`).** Without one, nobody may legally use or copy the code.
    - **GPL-3.0**: any copies must stay open; F-Droid prefers GNU licences
      ([F-Droid licences](https://f-droid.org/en/docs/Licenses/)); discourages closed-source re-skins.
    - **Apache-2.0 / MIT**: more permissive; others may build closed products on it.
@@ -304,7 +304,7 @@ phone, ads and subscriptions inside an offline app.
 what it is (one sentence and a GIF of the widget), screenshots, **Download** button that links to the
 latest GitHub Release, the **signing certificate SHA-256**, **"How to install"** with screenshots
 for the unknown-apps prompt and Play Protect, **FAQ** (battery, OnePlus, backups, data safety),
-privacy policy, changelog, link to Issues and Discussions, and an "Open source, GPL-3.0" badge.
+privacy policy, changelog, link to Issues and Discussions, and an "Open source, MIT" badge.
 Also add Open Graph images, because the link preview matters on Reddit.
 
 **Sharing on Reddit and similar** *(rules vary by community, so read each sidebar first)*:
@@ -357,7 +357,7 @@ the README; changelog and fastlane text updated; tag; attestation; announce.
 ## 13. Open questions for you
 
 1. Final **name** and **applicationId**?
-2. **Licence**: GPL-3.0 (stay open, F-Droid-friendly) or permissive?
+2. ~~Licence~~: decided, **MIT**.
 3. Will you ever want a paid or closed version? (Affects licence and contributor terms.)
 4. Which countries are your first users in? (Developer verification started elsewhere; check when it
    reaches yours.)

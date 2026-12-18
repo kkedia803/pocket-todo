@@ -153,3 +153,11 @@ The screenshots in this README are rendered by those tests (Paparazzi) without a
 - [docs/APPROACH.md](docs/APPROACH.md): research, behaviour rules, architecture, the reasoning behind each version, and the roadmap
 - [docs/V7_PLAN.md](docs/V7_PLAN.md): the plan for attachments, sharing, history and backup, with the case against each choice
 - [docs/APP_BLUEPRINT.md](docs/APP_BLUEPRINT.md): a brief for building a similar offline app and widget
+
+---
+
+## Licence
+
+[MIT](LICENSE). Free to use, copy, modify and share. There's no warranty, so keep your own backups. The app
+name "Pocket Todo" and its logo aren't covered by the licence: if you publish a modified version, please give it
+a different name.
