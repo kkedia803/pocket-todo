@@ -14,7 +14,7 @@ the app is built and how it should look and behave. **What** it does comes from 
 - **Reliable on aggressive Android skins** (OnePlus/OxygenOS, Xiaomi). Work that runs on a
   schedule must still give correct results if the system kills it. Re-check whenever
   anything draws.
-- **Target device:** OnePlus Nord CE 3 Lite (Android 13/14). minSdk 26, targetSdk 35.
+- **Target:** any Android 8.0+ phone (minSdk 26), developed first on a OnePlus Nord CE 3 Lite. Test on more than one maker.
 
 ## Tech stack
 - Kotlin, Gradle (Kotlin DSL), single `:app` module, package-by-feature
@@ -114,5 +114,5 @@ Liquid Glass version felt gimmicky for a utility and is in git history, commit `
 ## Deliverables in every session
 - Research the domain first, then write `docs/APPROACH.md` covering the feature research,
   behaviour spec, architecture and roadmap.
-- A README with build and install steps and the OnePlus battery tip.
+- A README with build and install steps and the battery tip for phones that close background apps.
 - Commit and push to the session branch, and send the release APK file in chat.

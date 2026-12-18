@@ -576,9 +576,13 @@ private fun SettingsScreen(onBack: () -> Unit) {
 
         BackupSettingsSection()
 
-        SectionHeader("OnePlus")
+        SectionHeader("Battery and background")
         SettingValue("Allow background activity", "So reminders and the widget update on time", "") {
             context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
+        }
+        SettingDivider()
+        SettingValue("Reminders arriving late?", "Some phone makers stop background apps. See the fix for yours", "") {
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(batteryHelpUrl()))) }
         }
 
         AboutFooter()
@@ -653,6 +657,13 @@ internal fun SettingValue(title: String, subtitle: String?, value: String, onCli
 }
 
 // ============================================================================= helpers
+
+/** The dontkillmyapp.com page for this phone's maker (it lists the exact settings), or the front page. */
+internal fun batteryHelpUrl(manufacturer: String = android.os.Build.MANUFACTURER): String {
+    val known = setOf("oneplus", "samsung", "xiaomi", "huawei", "oppo", "vivo", "realme", "honor", "nokia", "sony", "asus", "motorola")
+    val slug = manufacturer.lowercase().filter { it.isLetterOrDigit() }
+    return if (slug in known) "https://dontkillmyapp.com/$slug" else "https://dontkillmyapp.com/"
+}
 
 private fun openTask(context: Context, id: Long) {
     context.startActivity(Intent(context, TaskEditorActivity::class.java).putExtra(TaskEditorActivity.EXTRA_TASK_ID, id))

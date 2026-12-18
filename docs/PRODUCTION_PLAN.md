@@ -137,7 +137,7 @@ remote attackers; does not protect against someone who has your unlocked phone o
   version, no task content), and add **Settings → Report a problem**, which pre-fills a GitHub issue or
   email with that log, for the user to review and send. Also read `ApplicationExitInfo` (Android 11+)
   to detect "killed by the system" cases.
-- **R5: reminders on aggressive OEMs.** OnePlus is a known offender (App Auto-Launch, "Advanced
+- **R5: reminders on aggressive OEMs.** Several makers do this (OnePlus, Xiaomi, Samsung, Oppo, Vivo, Huawei); OnePlus's App Auto-Launch, "Advanced
   optimization"), and these settings can reset after system updates
   ([dontkillmyapp](https://dontkillmyapp.com/oneplus)). Add a **"Reminders health check"** screen: notification
   permission, exact-alarm permission, battery setting, last time an alarm fired, and a test
@@ -303,7 +303,7 @@ phone, ads and subscriptions inside an offline app.
 **Website** (a static one-page site on GitHub Pages or Cloudflare Pages, no analytics):
 what it is (one sentence and a GIF of the widget), screenshots, **Download** button that links to the
 latest GitHub Release, the **signing certificate SHA-256**, **"How to install"** with screenshots
-for the unknown-apps prompt and Play Protect, **FAQ** (battery, OnePlus, backups, data safety),
+for the unknown-apps prompt and Play Protect, **FAQ** (battery on OnePlus, Samsung, Xiaomi and others, backups, data safety),
 privacy policy, changelog, link to Issues and Discussions, and an "Open source, MIT" badge.
 Also add Open Graph images, because the link preview matters on Reddit.
 
@@ -317,7 +317,7 @@ Also add Open Graph images, because the link preview matters on Reddit.
 - Lead with the *problem* ("offline to-do widget with reminders and no account") and a 15-second GIF,
   not the tech stack. Be explicit that it's a **beta**, and that sideloading is required for now.
 - Other places: Hacker News "Show HN", Product Hunt (needs a good visual), the F-Droid and
-  IzzyOnDroid forums once listed, and XDA, plus r/oneplus since you have OnePlus-specific tuning.
+  IzzyOnDroid forums once listed, and XDA, plus the subreddit for each phone brand your testers use (for example r/oneplus, r/samsung, r/Xiaomi), where battery questions come up often.
 - Have **issue templates and a "known issues" page ready first**, because the first day of traffic
   produces the most bug reports, and many of them are "didn't remind me" on aggressive OEMs.
 
@@ -362,7 +362,7 @@ the README; changelog and fastlane text updated; tag; attestation; announce.
 4. Which countries are your first users in? (Developer verification started elsewhere; check when it
    reaches yours.)
 5. Do you want Google Play eventually, or only GitHub, IzzyOnDroid and F-Droid?
-6. Willing to take one **real-device test round** (OnePlus plus one Samsung or Xiaomi) before each release?
+6. Willing to take one **real-device test round** (your OnePlus plus at least one Samsung and one Xiaomi/Oppo/Vivo, borrowed or on an emulator image where possible) before each release?
 
 ---
 

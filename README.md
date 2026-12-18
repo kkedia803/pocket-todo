@@ -103,10 +103,13 @@ The release APK is signed with the debug key so it can be sideloaded. Sign it wi
 ### Add the widget
 Long-press the home screen → **Widgets** → **Pocket Todo**, then drag it onto the screen. You can also tap the widget icon at the top of the app.
 
-### On OnePlus / OxygenOS (recommended)
-OxygenOS closes background apps aggressively. The widget always shows the right day anyway, but for reminders to arrive on time:
+### Reminders on phones that close background apps (recommended)
+Some phone makers (OnePlus, Xiaomi, Samsung, Oppo, Vivo, Huawei and others) stop background apps to save battery. The
+widget always shows the right day anyway, but for reminders to arrive on time:
 1. Allow notifications when the app asks.
-2. **Settings → Apps → Pocket Todo → Battery → Allow background activity** (on some versions: *Battery usage → Unrestricted*). ⚙ → OnePlus in the app opens this page.
+2. **Settings → Apps → Pocket Todo → Battery → Allow background activity** (the wording varies: *Unrestricted*,
+   *Don't optimise*, *Auto-launch*). ⚙ → Battery and background in the app opens this page, and
+   **Reminders arriving late?** opens the steps for your phone's maker (from [dontkillmyapp.com](https://dontkillmyapp.com)).
 
 ---
 

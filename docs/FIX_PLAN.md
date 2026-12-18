@@ -73,7 +73,7 @@ using a memory-hard KDF, versioned header), app lock (biometric + `FLAG_SECURE`)
 | **R4a** | Local crash log | `CrashLog` installs a default uncaught-exception handler that writes `filesDir/crash/crash-<time>.txt`: app version, Android version, device model, thread and stack trace; keep the last 5. **No exception messages by default** (they can contain task text); the user sees the text before sharing. Debug builds enable `StrictMode` | Test the writer and the redaction; a forced crash on a device produces a file | M |
 | **R4b** | Settings → **Report a problem** | Shows the log and device info, then opens a pre-filled GitHub issue URL or the share sheet (no network permission needed, since the browser or mail app does the sending). Also records `ApplicationExitInfo` (Android 11+) for "killed by system" and ANR reasons on next launch | Manual run on a device; issue template has a matching field | M |
 | **R4c** | Readable stack traces from users | In R8, keep shrinking but turn off name obfuscation (`-dontobfuscate`), which is normal for open-source apps. Otherwise attach `mapping.txt` to every release | A release-build crash shows real class names | S |
-| **R5** | **Reminders health** screen (Settings) | Checks: notifications allowed and channel not silenced, exact alarms allowed (`canScheduleExactAlarms`), battery optimisation (`isIgnoringBatteryOptimizations`), background restriction (`isBackgroundRestricted`), the **last alarm that fired** (store a timestamp in `ReminderReceiver`), and the **next planned alarm**. A **Send test notification** button; deep links to the exact settings page; a link to dontkillmyapp for the OEM | Screenshot test of each state; manual run on the OnePlus | L |
+| **R5** | **Reminders health** screen (Settings) | Checks: notifications allowed and channel not silenced, exact alarms allowed (`canScheduleExactAlarms`), battery optimisation (`isIgnoringBatteryOptimizations`), background restriction (`isBackgroundRestricted`), the **last alarm that fired** (store a timestamp in `ReminderReceiver`), and the **next planned alarm**. A **Send test notification** button; deep links to the exact settings page; a link to the dontkillmyapp page for the phone's maker (**already added** to Settings → Battery and background), and per-brand wording for the setting names | Screenshot test of each state; manual run on your phone | L |
 | **R6** | Exact-alarm fallback is silent today | Surface the fallback in R5; register for `ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED` and reschedule (applies on Android 12 where `SCHEDULE_EXACT_ALARM` can be revoked) | Emulator API 31: revoke → notice → re-grant → alarms re-armed | M |
 | **R7** | **Scale.** Everything loads through `observeAll()`, and History keeps completed tasks forever | DAO: `observeOpen()` (not done) and `observeDoneSince(day)` for Home; History uses `SELECT completedOn, COUNT(*) … GROUP BY completedOn` for the heatmap and a **paged** or per-day query for the list. Seed 20,000 tasks in a test or debug tool. **Targets (proposed):** History opens in under 300 ms, Home cold start under 1 s, no dropped-frame spikes while scrolling | Macrobenchmark and an instrumented timing test on the seeded database | L |
 | **R9** | Time edge cases | Inject a `Clock`/`ZoneId` into the pure logic and add tests: DST spring-forward gap and fall-back overlap, time-zone travel (due times are "wall clock" by design; reminders recompute on `TIMEZONE_CHANGED`), a task due 00:00, month-end and leap-day repeats (B1), a midnight rollover with the phone off for 3 days | New test cases in `TaskListsTest`, `ReminderPlannerTest` | M |
@@ -135,7 +135,7 @@ A (identity) ─┬─> B (security/integrity) ─┬─> D1–D3 (CI + signing 
 | 2 | B1 (bug), S1, S2, R1, B2 | |
 | 3 | S3, S4, R2, R3 | |
 | 4 | D1 CI, S10 dependency update + Dependabot, D7 target 36 | |
-| 5 | R4a–c, R5, R6 | OnePlus test |
+| 5 | R4a–c, R5, R6 | test on your OnePlus; a second brand if you can |
 | 6 | D2 signing + D3 release workflow | **you generate the key, add secrets** |
 | 7 | R7 scale + D8 benchmarks; D5 instrumented tests | |
 | 8 | E1–E5 | |
@@ -149,7 +149,7 @@ following in the first beta updates.
 
 - [ ] CI green on `main`; a tagged release is built, signed, attested and published by the workflow only
 - [ ] No known exported-component, unbounded-input or backup-integrity issues (S1 to S4, R1 to R3)
-- [ ] Crash log + Report a problem + Reminders health work on a real OnePlus
+- [ ] Crash log + Report a problem + Reminders health work on a real phone from at least two different makers
 - [ ] Lint, tests and screenshot diffs clean; instrumented tests pass on API 26 and 35
 - [ ] Upgrade tested: install the previous beta, upgrade, widget and reminders still work
 - [ ] All user-visible text is in resources; TalkBack walkthrough of add → complete → History → Backup passes
