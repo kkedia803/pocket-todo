@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "TodoWidget"
+rootProject.name = "PocketTodo"
 include(":app")

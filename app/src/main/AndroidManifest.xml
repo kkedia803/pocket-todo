@@ -49,7 +49,7 @@
             android:theme="@style/Theme.Todo.Dialog"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- "Save to Todo" in Android's share sheet: text and any media, one or many. -->
+        <!-- "Save to Pocket Todo" in Android's share sheet: text and any media, one or many. -->
         <activity
             android:name=".share.ShareActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"

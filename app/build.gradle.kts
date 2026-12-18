@@ -7,15 +7,15 @@ plugins {
 }
 
 android {
-    namespace = "com.todowidget"
+    namespace = "io.github.kkedia803.pockettodo"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.todowidget"
+        applicationId = "io.github.kkedia803.pockettodo"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "7.0"
+        versionCode = 1
+        versionName = "1.0.0-beta.1"
     }
 
     buildTypes {
