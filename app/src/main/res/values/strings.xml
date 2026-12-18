@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Todo</string>
-    <string name="widget_name">Todo – Today</string>
+    <string name="app_name">Pocket Todo</string>
+    <string name="widget_name">Pocket Todo – Today</string>
     <string name="widget_description">Tick off, add, defer and park tasks right from your home screen. Unfinished tasks roll over to the next day.</string>
     <string name="loading">Loading…</string>
     <string name="add_task">Add task</string>
@@ -9,5 +9,5 @@
     <string name="previous_page">Previous page</string>
     <string name="next_page">Next page</string>
     <string name="move_to_tomorrow">Move to tomorrow</string>
-    <string name="share_label">Save to Todo</string>
+    <string name="share_label">Save to Pocket Todo</string>
 </resources>

@@ -1,4 +1,4 @@
-# Todo: offline to-do app and home-screen widget for Android
+# Pocket Todo: offline to-do app and home-screen widget for Android
 
 A to-do list that lives on your home screen. You can add, finish and move tasks from the widget without
 opening the app. Unfinished tasks carry over to the next day on their own. There's also a place
@@ -10,10 +10,10 @@ Everything stays on your phone. There's no account, no ads and no internet permi
 Android 8.0 or newer. Works on any Android phone.
 
 <p>
-  <img src="app/src/test/snapshots/images/com.todowidget.screens_WidgetScreenshotTest_light_light.png" width="200" alt="Widget">
-  <img src="app/src/test/snapshots/images/com.todowidget.screens_AppScreenshotTest_home.png" width="200" alt="App home">
-  <img src="app/src/test/snapshots/images/com.todowidget.screens_V7ScreenshotTest_history.png" width="200" alt="History calendar">
-  <img src="app/src/test/snapshots/images/com.todowidget.screens_V7ScreenshotTest_ideasWithMedia.png" width="200" alt="Ideas with attachments">
+  <img src="app/src/test/snapshots/images/io.github.kkedia803.pockettodo.screens_WidgetScreenshotTest_light_light.png" width="200" alt="Widget">
+  <img src="app/src/test/snapshots/images/io.github.kkedia803.pockettodo.screens_AppScreenshotTest_home.png" width="200" alt="App home">
+  <img src="app/src/test/snapshots/images/io.github.kkedia803.pockettodo.screens_V7ScreenshotTest_history.png" width="200" alt="History calendar">
+  <img src="app/src/test/snapshots/images/io.github.kkedia803.pockettodo.screens_V7ScreenshotTest_ideasWithMedia.png" width="200" alt="Ideas with attachments">
 </p>
 
 ---
@@ -51,8 +51,8 @@ A separate tab for thoughts that aren't tasks yet.
 - Tap to open. Long-press to share it, open it in another app, or remove it.
 - No storage or camera permission is needed.
 
-### Save to Todo (share from any app)
-Share a photo, video, PDF, link or text from any app and pick **Save to Todo**.
+### Save to Pocket Todo (share from any app)
+Share a photo, video, PDF, link or text from any app and pick **Save to Pocket Todo**.
 - Choose **Idea** or **Task**. For a task, also choose Today, Tomorrow or Someday.
 - Edit the text before saving. You can share several files at once.
 
@@ -101,12 +101,15 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 The release APK is signed with the debug key so it can be sideloaded. Sign it with your own key before sharing it publicly.
 
 ### Add the widget
-Long-press the home screen → **Widgets** → **Todo**, then drag it onto the screen. You can also tap the widget icon at the top of the app.
+Long-press the home screen → **Widgets** → **Pocket Todo**, then drag it onto the screen. You can also tap the widget icon at the top of the app.
 
-### On OnePlus / OxygenOS (recommended)
-OxygenOS closes background apps aggressively. The widget always shows the right day anyway, but for reminders to arrive on time:
+### Reminders on phones that close background apps (recommended)
+Some phone makers (OnePlus, Xiaomi, Samsung, Oppo, Vivo, Huawei and others) stop background apps to save battery. The
+widget always shows the right day anyway, but for reminders to arrive on time:
 1. Allow notifications when the app asks.
-2. **Settings → Apps → Todo → Battery → Allow background activity** (on some versions: *Battery usage → Unrestricted*). ⚙ → OnePlus in the app opens this page.
+2. **Settings → Apps → Pocket Todo → Battery → Allow background activity** (the wording varies: *Unrestricted*,
+   *Don't optimise*, *Auto-launch*). ⚙ → Battery and background in the app opens this page, and
+   **Reminders arriving late?** opens the steps for your phone's maker (from [dontkillmyapp.com](https://dontkillmyapp.com)).
 
 ---
 
@@ -128,14 +131,14 @@ There's no internet, storage, camera or location permission. Android's backgroun
 **Stack:** Kotlin, Jetpack Compose (Material 3), Room, WorkManager (only for the daily backup). The widget uses plain `RemoteViews` for speed, not Glance.
 
 ```
-app/src/main/java/com/todowidget/
+app/src/main/java/io/github/kkedia803/pockettodo/
 ├── data/        Room entities, DAOs and migrations; TaskRepository (all task rules); QuickParse; History stats
 ├── widget/      Widget receiver (taps), renderer (RemoteViews), paging, per-widget state
 ├── notify/      Reminder planning (pure), the single "next alarm" scheduler, notifications
 ├── scheduling/  Midnight alarm, boot and time-change handling
 ├── ideas/       Ideas tab and the voice recorder
 ├── media/       Attachment storage, import, thumbnails, viewer and picker UI
-├── share/       "Save to Todo" share target
+├── share/       "Save to Pocket Todo" share target
 ├── backup/      Backup format (zip + JSON), backup/restore, daily backup job
 └── ui/          Main screen, History, Settings, task sheets, theme
 ```
@@ -152,3 +155,11 @@ The screenshots in this README are rendered by those tests (Paparazzi) without a
 - [docs/APPROACH.md](docs/APPROACH.md): research, behaviour rules, architecture, the reasoning behind each version, and the roadmap
 - [docs/V7_PLAN.md](docs/V7_PLAN.md): the plan for attachments, sharing, history and backup, with the case against each choice
 - [docs/APP_BLUEPRINT.md](docs/APP_BLUEPRINT.md): a brief for building a similar offline app and widget
+
+---
+
+## Licence
+
+[MIT](LICENSE). Free to use, copy, modify and share. There's no warranty, so keep your own backups. The app
+name "Pocket Todo" and its logo aren't covered by the licence: if you publish a modified version, please give it
+a different name.

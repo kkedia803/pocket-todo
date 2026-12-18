@@ -1,6 +1,6 @@
 # Todo Widget: Research & Approach
 
-Target device: OnePlus Nord CE 3 Lite (OxygenOS 13/14, Android 13/14, 1080×2400, Material You supported).
+First built and tested on a OnePlus Nord CE 3 Lite (Android 13/14). It targets any Android 8.0+ phone; manufacturer-specific behaviour is described below.
 Supported range: Android 8.0 (API 26) and newer, with the best experience on Android 12+.
 
 ## 1. Research: what good todo widgets do
@@ -32,14 +32,14 @@ come up again and again:
 | 19 | Cloud sync / backup | Needs a backend. | Roadmap |
 | 20 | Natural-language quick add ("call mom tomorrow !high") | Nice extra. | Roadmap |
 
-### OnePlus / OxygenOS specifics
+### Manufacturer-specific behaviour (first seen on OnePlus / OxygenOS)
 
-* **Aggressive battery management.** OxygenOS kills background work and can delay or drop
+* **Aggressive battery management.** OxygenOS, and several other makers' Android versions, kill background work and can delay or drop
   alarms. A widget that depends *only* on a midnight alarm to roll tasks over will sometimes show
   yesterday's list. **Approach:** rollover is *lazy and idempotent*. It runs on every widget
   render, every app open and every system time change, as well as from the midnight alarm. If
   every scheduled job is killed, the first time anything draws the widget it is still correct.
-* The OnePlus launcher supports resizing and pinning widgets from the app ("Add widget" button).
+* Launchers that support pinning let the app's "Add widget" button place the widget; others need the long-press widget picker.
 * Dynamic colours work through `GlanceTheme`, which uses the system Material You palette on Android 12+.
 
 ## 2. Behaviour spec
