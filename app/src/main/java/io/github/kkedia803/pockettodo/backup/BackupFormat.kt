@@ -5,13 +5,17 @@ import io.github.kkedia803.pockettodo.data.Idea
 import io.github.kkedia803.pockettodo.data.MediaKind
 import io.github.kkedia803.pockettodo.data.OwnerType
 import io.github.kkedia803.pockettodo.data.Recurrence
+import io.github.kkedia803.pockettodo.data.StorageLimits
 import io.github.kkedia803.pockettodo.data.Task
 import io.github.kkedia803.pockettodo.data.TaskStatus
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import java.security.MessageDigest
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -44,11 +48,12 @@ data class BackupManifest(
  *   data.json       tasks, ideas, attachment rows and settings
  *   files/media/{images,videos,audio,files}/…   attachments
  *   files/ideas/…   voice ideas
+ *   checksums.json   uncompressed byte counts and SHA-256 hashes (format 2)
  *
  * No Android types here, so it runs in plain unit tests.
  */
 object BackupFormat {
-    const val FORMAT = 1
+    const val FORMAT = 2
 
     /** Written into every manifest. Backups from the app's earlier name ("todo-widget", v1 to v7) still restore. */
     const val APP_ID = "pocket-todo"
@@ -56,6 +61,11 @@ object BackupFormat {
     const val MANIFEST = "manifest.json"
     const val DATA = "data.json"
     private const val FILES = "files/"
+    private const val CHECKSUMS = "checksums.json"
+    private const val MAX_FILES = 10_000
+    private const val MAX_METADATA_BYTES = 4L * 1024 * 1024
+    private const val MAX_DATA_BYTES = 32L * 1024 * 1024
+    private const val MAX_TOTAL_BYTES = 4L * 1024 * 1024 * 1024
 
     /** The only folders a backup may write into (relative to the app's files dir). */
     val ALLOWED_DIRS = listOf("media/images", "media/videos", "media/audio", "media/files", "ideas")
@@ -74,25 +84,37 @@ object BackupFormat {
 
     /** Writes a backup. [files] maps a relative path ("media/images/x.jpg") to the file on disk. */
     fun write(out: OutputStream, manifest: BackupManifest, data: BackupData, files: Map<String, File>) {
+        require(manifest.format == FORMAT)
+        if (files.size > MAX_FILES) throw BackupException("A backup can contain at most $MAX_FILES files")
+        val budget = ArchiveBudget()
+        val checksums = JSONObject()
         ZipOutputStream(out.buffered()).use { zip ->
             zip.setLevel(Deflater.BEST_SPEED) // photos and video are already compressed
-            zip.putNextEntry(ZipEntry(MANIFEST)); zip.write(encodeManifest(manifest).toByteArray()); zip.closeEntry()
-            zip.putNextEntry(ZipEntry(DATA)); zip.write(encode(data).toByteArray()); zip.closeEntry()
+            fun writeEntry(name: String, input: InputStream, limit: Long) {
+                zip.putNextEntry(ZipEntry(name))
+                val entry = budget.copy(input, zip, limit)
+                zip.closeEntry()
+                checksums.put(name, JSONObject().put("size", entry.size).put("sha256", entry.sha256))
+            }
+            writeEntry(MANIFEST, ByteArrayInputStream(encodeManifest(manifest).toByteArray()), MAX_METADATA_BYTES)
+            writeEntry(DATA, ByteArrayInputStream(encode(data).toByteArray()), MAX_DATA_BYTES)
             for ((rel, file) in files) {
                 require(isSafePath(rel)) { "bad path $rel" }
-                zip.putNextEntry(ZipEntry(FILES + rel).apply { time = file.lastModified() })
-                file.inputStream().use { it.copyTo(zip) }
-                zip.closeEntry()
+                file.inputStream().use { writeEntry(FILES + rel, it, StorageLimits.MAX_FILE_BYTES) }
             }
+            zip.putNextEntry(ZipEntry(CHECKSUMS))
+            budget.copy(ByteArrayInputStream(checksums.toString().toByteArray()), zip, MAX_METADATA_BYTES)
+            zip.closeEntry()
         }
     }
 
     /** Reads only the manifest (the first entry), for the "restore this?" preview. */
     fun readManifest(input: InputStream): BackupManifest {
         ZipInputStream(input.buffered()).use { zip ->
-            while (true) {
-                val e = zip.nextEntry ?: break
-                if (e.name == MANIFEST) return checkFormat(decodeManifest(zip.readBytes().decodeToString()))
+            if (zip.nextEntry?.name == MANIFEST) {
+                val bytes = ByteArrayOutputStream()
+                ArchiveBudget().copy(zip, bytes, MAX_METADATA_BYTES)
+                return checkFormat(decodeManifest(bytes.toString(Charsets.UTF_8.name())))
             }
         }
         throw BackupException("This isn't a Pocket Todo backup")
@@ -102,32 +124,144 @@ object BackupFormat {
      * Reads a whole backup, unpacking files into [dest] (which should be an empty folder).
      * Entries that aren't ours, or that try to escape [dest], are skipped.
      */
-    fun read(input: InputStream, dest: File): Pair<BackupManifest, BackupData> {
+    fun read(input: InputStream, dest: File): Pair<BackupManifest, BackupData> =
+        readArchive(input, dest.canonicalFile)
+
+    /** Reads back written contents without extracting any files. */
+    fun verify(input: InputStream): BackupManifest = readArchive(input, null).first
+
+    private fun readArchive(input: InputStream, root: File?): Pair<BackupManifest, BackupData> {
         var manifest: BackupManifest? = null
         var data: BackupData? = null
-        val root = dest.canonicalFile
+        var checksums: String? = null
+        var skippedEntries = false
+        val budget = ArchiveBudget()
+        val contents = mutableMapOf<String, EntryIntegrity>()
+
         ZipInputStream(input.buffered()).use { zip ->
             while (true) {
                 val e = zip.nextEntry ?: break
+                budget.countEntry()
+                val name = e.name
+                val relativePath = name.removePrefix(FILES)
+                if (name in contents || (name == CHECKSUMS && checksums != null)) {
+                    throw BackupException("The backup contains a duplicate entry")
+                }
                 when {
-                    e.isDirectory -> Unit
-                    e.name == MANIFEST -> manifest = checkFormat(decodeManifest(zip.readBytes().decodeToString()))
-                    e.name == DATA -> data = decode(zip.readBytes().decodeToString())
-                    e.name.startsWith(FILES) -> {
-                        val rel = e.name.removePrefix(FILES)
-                        if (!isSafePath(rel)) continue
-                        val target = File(root, rel).canonicalFile
-                        if (!target.path.startsWith(root.path + File.separator)) continue
-                        target.parentFile?.mkdirs()
-                        target.outputStream().use { zip.copyTo(it) }
+                    name == MANIFEST || name == DATA || name == CHECKSUMS -> {
+                        val bytes = ByteArrayOutputStream()
+                        val entry = budget.copy(zip, bytes, if (name == DATA) MAX_DATA_BYTES else MAX_METADATA_BYTES)
+                        val json = bytes.toString(Charsets.UTF_8.name())
+                        when (name) {
+                            MANIFEST -> manifest = checkFormat(decodeManifest(json))
+                            DATA -> data = decode(json)
+                            CHECKSUMS -> checksums = json
+                        }
+                        if (name != CHECKSUMS) contents[name] = entry
+                    }
+                    !e.isDirectory && name.startsWith(FILES) && isSafePath(relativePath) -> {
+                        if (root == null) {
+                            contents[name] = budget.copy(zip, null, StorageLimits.MAX_FILE_BYTES)
+                        } else {
+                            val target = File(root, relativePath).canonicalFile
+                            if (!target.path.startsWith(root.path + File.separator)) {
+                                throw BackupException("The backup contains an invalid file path")
+                            }
+                            val parent = checkNotNull(target.parentFile)
+                            if (!parent.isDirectory && !parent.mkdirs()) throw BackupException("Couldn't prepare restore storage")
+                            contents[name] = target.outputStream().use {
+                                budget.copy(zip, it, StorageLimits.MAX_FILE_BYTES, parent)
+                            }
+                        }
+                    }
+                    else -> {
+                        skippedEntries = true
+                        // Advancing ZipInputStream also decompresses skipped entries. Apply the same byte budget.
+                        budget.copy(zip, null, StorageLimits.MAX_FILE_BYTES)
                     }
                 }
             }
         }
         val m = manifest ?: throw BackupException("This isn't a Pocket Todo backup")
         val d = data ?: throw BackupException("The backup is incomplete")
+        validateRows(d)
+        if (m.format == FORMAT) {
+            if (skippedEntries || checksums == null || m.files != contents.size - 2 ||
+                m.tasks != d.tasks.size || m.ideas != d.ideas.size || m.attachments != d.attachments.size
+            ) {
+                throw BackupException("The backup is incomplete or damaged")
+            }
+            verifyChecksums(checkNotNull(checksums), contents)
+        }
         return m to d
     }
+
+    private data class EntryIntegrity(val size: Long, val sha256: String)
+
+    private class ArchiveBudget {
+        private var bytes = 0L
+        private var entries = 0
+        private val buffer = ByteArray(64 * 1024)
+
+        fun countEntry() {
+            if (++entries > MAX_FILES + 3) throw BackupException("The backup has too many entries")
+        }
+
+        fun copy(input: InputStream, output: OutputStream?, limit: Long, disk: File? = null): EntryIntegrity {
+            val digest = MessageDigest.getInstance("SHA-256")
+            var size = 0L
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                size += read
+                bytes += read
+                if (size > limit || bytes > MAX_TOTAL_BYTES) throw BackupException("The backup exceeds the size limit")
+                if (disk != null && !StorageLimits.hasSpace(disk, read.toLong())) {
+                    throw BackupException("Not enough free space to restore this backup")
+                }
+                digest.update(buffer, 0, read)
+                output?.write(buffer, 0, read)
+            }
+            return EntryIntegrity(size, digest.digest().joinToString("") { "%02x".format(it) })
+        }
+    }
+
+    private fun verifyChecksums(json: String, contents: Map<String, EntryIntegrity>) {
+        val valid = try {
+            val checksums = JSONObject(json)
+            checksums.length() == contents.size && contents.all { (name, info) ->
+                val entry = checksums.optJSONObject(name)
+                entry != null && entry.getLong("size") == info.size && entry.getString("sha256") == info.sha256
+            }
+        } catch (_: org.json.JSONException) {
+            false
+        }
+        if (!valid) throw BackupException("The backup failed its integrity check")
+    }
+
+    private fun validateRows(data: BackupData) {
+        val taskIds = data.tasks.mapTo(HashSet()) { it.id }
+        val ideaIds = data.ideas.mapTo(HashSet()) { it.id }
+        val attachmentIds = data.attachments.mapTo(HashSet()) { it.id }
+        val paths = data.attachments.map { it.relativePath } + data.ideas.mapNotNull { it.audioFile?.let { name -> "ideas/$name" } }
+        val invalidTask = data.tasks.any {
+            it.id <= 0 || (it.anchorDay != null && it.anchorDay !in 1..31) ||
+                (it.dueMinutes != null && it.dueMinutes !in 0..1439) || it.rolloverCount < 0 ||
+                (it.date != null && it.date !in MIN_DATE..MAX_DATE) ||
+                (it.completedOn != null && it.completedOn !in MIN_DATE..MAX_DATE)
+        }
+        if (taskIds.size != data.tasks.size || ideaIds.size != data.ideas.size ||
+            attachmentIds.size != data.attachments.size || paths.toSet().size != paths.size || invalidTask ||
+            data.ideas.any { it.id <= 0 || (it.audioFile != null && !isSafePath("ideas/${it.audioFile}")) } ||
+            data.attachments.any {
+                val owners = if (it.ownerType == OwnerType.TASK) taskIds else ideaIds
+                it.id <= 0 || it.ownerId !in owners || !isSafePath(it.relativePath)
+            }
+        ) throw BackupException("The backup contains invalid records")
+    }
+
+    private val MIN_DATE = java.time.LocalDate.MIN.toEpochDay()
+    private val MAX_DATE = java.time.LocalDate.MAX.toEpochDay()
 
     private fun checkFormat(m: BackupManifest): BackupManifest {
         if (m.format > FORMAT) throw BackupException("This backup is from a newer version of the app. Update the app, then restore.")

@@ -87,10 +87,15 @@ class IdeaActions(
 
 /** The Ideas section: write box, then ideas grouped by day, newest first. Content layer (solid cards). */
 @Composable
-fun IdeasContent(ideas: List<Idea>, actions: IdeaActions, attachments: Map<Long, List<Attachment>> = emptyMap()) {
+fun IdeasContent(
+    ideas: List<Idea>,
+    actions: IdeaActions,
+    attachments: Map<Long, List<Attachment>> = emptyMap(),
+    today: LocalDate = LocalDate.now(),
+    zone: ZoneId = ZoneId.systemDefault(),
+) {
     val player = rememberIdeaPlayer()
     var editing by remember { mutableStateOf<Idea?>(null) }
-    val today = LocalDate.now()
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Composer(player, actions)
         if (ideas.isEmpty()) {
@@ -105,7 +110,7 @@ fun IdeasContent(ideas: List<Idea>, actions: IdeaActions, attachments: Map<Long,
                 )
             }
         } else {
-            IdeaLists.byDay(ideas, today).forEach { (label, dayIdeas) ->
+            IdeaLists.byDay(ideas, today, zone).forEach { (label, dayIdeas) ->
                 Column {
                     Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
                         color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 6.dp))

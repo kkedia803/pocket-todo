@@ -7,6 +7,11 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.core.app.ActivityOptionsCompat
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+
+internal val screenshotClock = Clock.fixed(Instant.parse("2026-12-18T14:00:00Z"), ZoneOffset.UTC)
 
 /** Activity-result launchers (pickers, camera) need a registry; Paparazzi has no Activity, so give them one that never launches. */
 @Composable

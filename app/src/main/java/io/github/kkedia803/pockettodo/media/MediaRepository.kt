@@ -10,7 +10,10 @@ import io.github.kkedia803.pockettodo.data.Attachment
 import io.github.kkedia803.pockettodo.data.MediaKind
 import io.github.kkedia803.pockettodo.data.OwnerType
 import io.github.kkedia803.pockettodo.data.TodoDatabase
+import io.github.kkedia803.pockettodo.data.StorageLimits
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -52,33 +55,43 @@ class MediaRepository private constructor(private val context: Context) {
     // ---------------------------------------------------------------- import
 
     /** Copies a content:// or file:// item into private storage. Runs on IO. */
-    suspend fun import(uri: Uri, onProgress: (Float) -> Unit = {}): StagedMedia = withContext(Dispatchers.IO) {
-        val resolver = context.contentResolver
-        val mime = resolver.getType(uri) ?: guessMime(uri.lastPathSegment) ?: "application/octet-stream"
-        val (name, declaredSize) = queryNameAndSize(resolver, uri)
-        val kind = MediaKind.fromMime(mime)
-        val ext = extensionFor(mime, name)
-        val target = File(dir(kind), "${kind.name.lowercase()}-${UUID.randomUUID()}$ext")
+    suspend fun import(uri: Uri, onProgress: (Float) -> Unit = {}): StagedMedia {
+        var partial: File? = null
         try {
-            val input = resolver.openInputStream(uri) ?: error("Can't open $uri")
-            input.use { inp ->
-                target.outputStream().use { out ->
-                    val buf = ByteArray(64 * 1024)
-                    var copied = 0L
-                    while (true) {
-                        val n = inp.read(buf)
-                        if (n < 0) break
-                        out.write(buf, 0, n)
-                        copied += n
-                        if (declaredSize > 0) onProgress((copied.toFloat() / declaredSize).coerceAtMost(1f))
+            return withContext(Dispatchers.IO) {
+                val resolver = context.contentResolver
+                val mime = resolver.getType(uri) ?: guessMime(uri.lastPathSegment) ?: "application/octet-stream"
+                val (name, declaredSize) = queryNameAndSize(resolver, uri)
+                val kind = MediaKind.fromMime(mime)
+                val directory = dir(kind)
+                val sizeMessage = "Attachments are limited to ${StorageLimits.MAX_FILE_MIB} MiB each"
+                val spaceMessage = "Not enough free space to import this file"
+                check(declaredSize <= StorageLimits.MAX_FILE_BYTES) { sizeMessage }
+                check(StorageLimits.hasSpace(directory, declaredSize.coerceAtLeast(0))) { spaceMessage }
+                val target = newFile(kind, extensionFor(mime, name)).also { partial = it }
+                val input = resolver.openInputStream(uri) ?: error("Couldn't open the shared file")
+                input.use { inp ->
+                    target.outputStream().use { out ->
+                        val buffer = ByteArray(64 * 1024)
+                        var copied = 0L
+                        while (true) {
+                            ensureActive()
+                            val count = inp.read(buffer)
+                            if (count < 0) break
+                            copied += count
+                            check(copied <= StorageLimits.MAX_FILE_BYTES) { sizeMessage }
+                            check(StorageLimits.hasSpace(directory, count.toLong())) { spaceMessage }
+                            out.write(buffer, 0, count)
+                            if (declaredSize > 0) onProgress((copied.toFloat() / declaredSize).coerceAtMost(1f))
+                        }
                     }
                 }
+                StagedMedia(target, kind, mime, name ?: target.name, target.length(), durationOf(target, kind))
             }
         } catch (e: Exception) {
-            target.delete()
+            withContext(NonCancellable + Dispatchers.IO) { partial?.delete() }
             throw e
         }
-        StagedMedia(target, kind, mime, name ?: target.name, target.length(), durationOf(target, kind))
     }
 
     /** For things we create ourselves (camera photo, recorded audio): a fresh empty target file. */
@@ -121,11 +134,17 @@ class MediaRepository private constructor(private val context: Context) {
      */
     suspend fun sweepOrphans(now: Long = System.currentTimeMillis()): Int = withContext(Dispatchers.IO) {
         val known = dao.getAll().map { it.relativePath }.toHashSet()
+        val recordings = TodoDatabase.get(context).ideaDao().getAll().mapNotNull { it.audioFile }.toHashSet()
         var removed = 0
         MediaKind.entries.forEach { kind ->
             dir(kind).listFiles()?.forEach { f ->
                 val rel = "$MEDIA_DIR/${kind.folder}/${f.name}"
                 if (rel !in known && now - f.lastModified() > 24 * 3600_000L) { if (f.delete()) removed++ }
+            }
+        }
+        File(context.filesDir, "ideas").listFiles()?.forEach { file ->
+            if (file.isFile && file.name !in recordings && now - file.lastModified() > 24 * 3600_000L && file.delete()) {
+                removed++
             }
         }
         removed
@@ -171,7 +190,9 @@ class MediaRepository private constructor(private val context: Context) {
 
         /** Keeps a sensible extension so other apps can open the copy. */
         fun extensionFor(mime: String, name: String?): String {
-            val fromName = name?.substringAfterLast('.', "")?.lowercase()?.takeIf { it.isNotEmpty() && it.length <= 5 && it.all(Char::isLetterOrDigit) }
+            val fromName = name?.substringAfterLast('.', "")?.lowercase()?.takeIf {
+                it.length in 1..5 && it.all { c -> c in 'a'..'z' || c in '0'..'9' }
+            }
             val fromMime = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
             return (fromName ?: fromMime)?.let { ".$it" } ?: ""
         }

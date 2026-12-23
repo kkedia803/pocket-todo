@@ -181,7 +181,11 @@ internal fun BackupSettingsSection() {
                     scope.launch {
                         try {
                             val r = backup.restore(uri)
-                            toast("Restored " + summary(r.manifest) + if (r.missingFiles > 0) " (${r.missingFiles} files were missing)" else "")
+                            toast(buildString {
+                                append("Restored ").append(summary(r.manifest))
+                                if (r.missingFiles > 0) append(" (${r.missingFiles} files were missing)")
+                                if (!r.settingsRestored) append(". Some settings couldn't be saved.")
+                            })
                             (context as? Activity)?.recreate() // settings screens re-read their values
                         } catch (e: Exception) { fail(e) }
                         busy = null

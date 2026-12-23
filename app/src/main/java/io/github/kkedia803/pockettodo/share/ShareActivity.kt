@@ -61,6 +61,7 @@ import io.github.kkedia803.pockettodo.ui.Scrim
 import io.github.kkedia803.pockettodo.ui.Sheet
 import io.github.kkedia803.pockettodo.ui.theme.Calm
 import io.github.kkedia803.pockettodo.ui.theme.TodoTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -112,16 +113,30 @@ class ShareActivity : ComponentActivity() {
 
     private fun importAll(uris: List<Uri>) {
         if (uris.isEmpty()) return
+        if (uris.size > MAX_SHARED_FILES) {
+            Toast.makeText(this, "Share up to $MAX_SHARED_FILES files at a time", Toast.LENGTH_LONG).show()
+            return
+        }
         ui.pending = uris.size
         lifecycleScope.launch {
+            var firstError: String? = null
             uris.forEach { uri ->
                 ui.progress = 0f
-                runCatching { media.import(uri) { ui.progress = it } }
-                    .onSuccess { ui.staged = ui.staged + it }
-                    .onFailure { ui.failed += 1 }
+                try {
+                    val file = media.import(uri) { ui.progress = it }
+                    ui.staged = ui.staged + file
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (firstError == null) firstError = e.message ?: "Couldn't read the shared file"
+                    ui.failed += 1
+                }
                 ui.pending -= 1
             }
-            if (ui.failed > 0) Toast.makeText(this@ShareActivity, "${ui.failed} item(s) couldn't be read", Toast.LENGTH_SHORT).show()
+            firstError?.let {
+                val detail = if (ui.failed == 1) it else "${ui.failed} files couldn't be imported. $it"
+                Toast.makeText(this@ShareActivity, detail, Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -163,6 +178,8 @@ class ShareActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val MAX_SHARED_FILES = 20
+
         /**
          * Content URIs from EXTRA_STREAM (single or list) and ClipData. file:// is refused: a
          * sender could otherwise point us at our own private files.

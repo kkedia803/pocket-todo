@@ -5,9 +5,10 @@ opening the app. Unfinished tasks carry over to the next day on their own. There
 for ideas (typed or spoken), photos and files on any task, a history calendar of what you've done,
 and backups you control.
 
-Everything stays on your phone. There's no account, no ads and no internet permission.
+Pocket Todo works offline and keeps its database and media in app storage. Android can back up tasks and settings,
+and you can export a backup to a location you choose. There's no account, no ads and no internet permission.
 
-Android 8.0 or newer. Works on any Android phone.
+Requires Android 8.0 or newer.
 
 <p>
   <img src="app/src/test/snapshots/images/io.github.kkedia803.pockettodo.screens_WidgetScreenshotTest_light_light.png" width="200" alt="Widget">
@@ -65,10 +66,11 @@ Open it with 🕘 at the top of the app.
 
 ### Backup and restore
 Open it from ⚙ → Backup.
-- **Back up now:** saves one `.zip` with everything (tasks, history, ideas, attachments, voice notes and settings). Save it to a phone folder or to Google Drive (if the Drive app is installed).
+- **Back up now:** saves one verified `.zip` with tasks, history, ideas, attachments, voice notes and settings. Save it to a phone folder or to a document provider such as Google Drive, if installed.
 - **Automatic daily backup:** saves into a folder you choose and keeps the last 7.
 - **Restore:** shows what's in the backup and asks before replacing anything. Your current data is saved first, so **Undo last restore** can bring it back.
-- Android's own Google backup also covers tasks and settings. Photos and voice notes are only in the zip, because Google's backup is limited to 25 MB.
+- Android cloud backup covers the database and settings. The ZIP includes media and voice notes. Direct device-to-device transfer can also include those files.
+- Attachments are limited to 500 MiB per file and 20 files per share. Backups support up to 10,000 files and 4 GiB of uncompressed data.
 
 ### Reminders
 | When | Notification | Buttons |
@@ -85,20 +87,21 @@ Turn each one on or off and change its time in ⚙ → Notifications. A reminder
 ## Install
 
 ### Use the APK
-1. Copy `app-release.apk` to your phone and open it.
-2. Allow **Install unknown apps** for your file manager when Android asks.
-3. A newer APK installs over the old one and keeps your data.
+1. Open [GitHub Releases](https://github.com/kkedia803/pocket-todo/releases) on your phone and choose a release or prerelease.
+2. Under **Assets**, download the `pocket-todo-v…apk` file and open it. Allow **Install unknown apps** for your browser or file manager if Android asks.
+3. To update, install the newer APK from the same Releases page over your current GitHub release.
+
+If you use the older **Todo Widget** app, make a ZIP from its Backup settings, install Pocket Todo, and restore the ZIP there.
 
 ### Build it yourself
-You need JDK 17+ and the Android SDK (set `sdk.dir` in `local.properties`, or open the project in Android Studio).
+You need JDK 17+ and Android SDK Platform 35 (set `sdk.dir` in `local.properties`, or open the project in Android Studio).
 
 ```bash
-./gradlew assembleRelease     # app/build/outputs/apk/release/app-release.apk (minified)
-./gradlew assembleDebug       # app/build/outputs/apk/debug/app-debug.apk
-adb install -r app/build/outputs/apk/release/app-release.apk
+./gradlew assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The release APK is signed with the debug key so it can be sideloaded. Sign it with your own key before sharing it publicly.
+See the [release guide](docs/RELEASE.md) for signing and publishing.
 
 ### Add the widget
 Long-press the home screen → **Widgets** → **Pocket Todo**, then drag it onto the screen. You can also tap the widget icon at the top of the app.
@@ -122,7 +125,13 @@ widget always shows the right day anyway, but for reminders to arrive on time:
 | Microphone | Voice ideas and audio attachments (asked only when you record) |
 | Run at startup | Re-plan reminders after the phone restarts |
 
-There's no internet, storage, camera or location permission. Android's background-job library (used for the daily backup) adds the standard wake-lock and network-state permissions. The app never goes online.
+There's no internet, storage, camera or location permission. WorkManager supplies wake-lock, network-state, and foreground-service permissions for background work.
+
+## Privacy
+
+Tasks, ideas, attachments, audio recordings and settings are stored in Pocket Todo's private app storage. The app has no ads, analytics, accounts, or its own online service. Android's system backup can include the database and settings according to your device settings. Direct Android device transfer can also include media.
+
+Manual and automatic ZIP backups go to the folder or document provider you select. A ZIP contains readable task data and media, so keep it somewhere you trust. Opening or sharing media with another app gives that app access to the item you choose.
 
 ---
 
@@ -144,7 +153,7 @@ app/src/main/java/io/github/kkedia803/pockettodo/
 ```
 
 ```bash
-./gradlew testDebugUnitTest       # unit tests + screenshot tests
+./gradlew verifyPaparazziDebug    # unit tests and screenshot comparison
 ./gradlew recordPaparazziDebug    # re-render screenshots into app/src/test/snapshots/images/
 ./gradlew lintDebug
 ```

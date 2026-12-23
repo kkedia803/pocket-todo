@@ -14,7 +14,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
 
-private val d = LocalDate.now().toEpochDay()
+private val d = LocalDate.now(screenshotClock).toEpochDay()
 private val sample = listOf(
     Task(id = 1, title = "Submit quarterly report", priority = Priority.HIGH, date = d, dueMinutes = 23 * 60 + 59, createdAt = 1),
     Task(id = 2, title = "Call the bank about card", priority = Priority.MEDIUM, date = d, rolloverCount = 2, createdAt = 2),
@@ -28,7 +28,7 @@ class AppScreenshotTest {
     @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5, maxPercentDifference = 1.0)
 
     @Test fun home() = paparazzi.snapshot {
-        TodoTheme { CalmHome(sample, notificationsOff = false, actions = HomeActions()) }
+        TodoTheme { CalmHome(sample, notificationsOff = false, actions = HomeActions(), clock = screenshotClock) }
     }
 }
 
@@ -36,6 +36,6 @@ class AppDarkScreenshotTest {
     @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(nightMode = NightMode.NIGHT), maxPercentDifference = 1.0)
 
     @Test fun homeDark() = paparazzi.snapshot {
-        TodoTheme { CalmHome(sample, notificationsOff = true, actions = HomeActions()) }
+        TodoTheme { CalmHome(sample, notificationsOff = true, actions = HomeActions(), clock = screenshotClock) }
     }
 }

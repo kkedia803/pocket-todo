@@ -39,6 +39,14 @@ class ReminderPlannerTest {
         assertEquals(emptyList<ReminderEvent>(), events)
     }
 
+    @Test fun rollingBackTheClockKeepsTheNextReminderInTheCatchUpWindow() {
+        val now = at(11) - 10_000
+        val from = ReminderPlanner.catchUpStart(at(13), now)
+        val through = now + ReminderPlanner.EARLY_ALARM_TOLERANCE_MILLIS
+        assertEquals(listOf(ReminderEvent(at(11), EventKind.DUE, 7)), ReminderPlanner.dueBetween(listOf(report), noDaily, from, through, zone))
+        assertEquals(through, ReminderPlanner.catchUpStart(through, now))
+    }
+
     @Test fun dailyDigests() {
         val prefs = NotifyPrefs(remindersEnabled = false)
         assertEquals(ReminderEvent(at(8), EventKind.MORNING), ReminderPlanner.next(emptyList(), prefs, at(7), zone))

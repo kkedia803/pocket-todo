@@ -23,7 +23,7 @@ import kotlin.math.sin
 class IdeasScreenshotTest {
     @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5, maxPercentDifference = 1.0)
 
-    private val now = System.currentTimeMillis()
+    private val now = screenshotClock.millis()
     private val ideas = listOf(
         Idea(id = 1, audioFile = "a.m4a", durationMs = 42_000, createdAt = now - 20 * 60_000),
         Idea(id = 2, text = "Widget that shows the next bus from my stop", createdAt = now - 3 * 3600_000),
@@ -32,11 +32,11 @@ class IdeasScreenshotTest {
     )
 
     @Test fun ideasTab() = paparazzi.snapshot {
-        WithRegistry { TodoTheme { CalmHome(emptyList(), notificationsOff = false, actions = HomeActions(), initialTab = 3, ideas = ideas) } }
+        WithRegistry { TodoTheme { CalmHome(emptyList(), notificationsOff = false, actions = HomeActions(), initialTab = 3, ideas = ideas, clock = screenshotClock) } }
     }
 
     @Test fun ideasEmpty() = paparazzi.snapshot {
-        WithRegistry { TodoTheme { CalmHome(emptyList(), notificationsOff = false, actions = HomeActions(), initialTab = 3) } }
+        WithRegistry { TodoTheme { CalmHome(emptyList(), notificationsOff = false, actions = HomeActions(), initialTab = 3, clock = screenshotClock) } }
     }
 
     @Test fun recorder() = paparazzi.snapshot {

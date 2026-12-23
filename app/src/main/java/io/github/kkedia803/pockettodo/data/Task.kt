@@ -75,11 +75,16 @@ data class Task(
     val reminderMinutes: Int? = null,
     /** Epoch millis of a snoozed reminder, if any. */
     val snoozeUntil: Long? = null,
-    /** For MONTHLY repeats: the day of month the task belongs on (e.g. 31). Set when the first repeat is created. */
+    /** For MONTHLY repeats: the day of month the task belongs on (e.g. 31). */
     val anchorDay: Int? = null,
 ) {
     val isDone get() = status == TaskStatus.DONE
     val localDate: LocalDate? get() = date?.let(LocalDate::ofEpochDay)
+    // Older rows may have no anchor yet. Undo the automatic carry-over to find their scheduled day.
+    val monthlyAnchor: Int?
+        get() = if (recurrence == Recurrence.MONTHLY) {
+            anchorDay ?: localDate?.minusDays(rolloverCount.toLong())?.dayOfMonth
+        } else null
     val dueTime: LocalTime? get() = dueMinutes?.let { LocalTime.of(it / 60, it % 60) }
 
     /** Due moment as epoch millis, or null without a date and time. */

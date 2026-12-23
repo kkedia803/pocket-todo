@@ -24,6 +24,8 @@ import io.github.kkedia803.pockettodo.data.TaskStatus
 import io.github.kkedia803.pockettodo.ideas.RecordIdeaActivity
 import io.github.kkedia803.pockettodo.ui.MainActivity
 import io.github.kkedia803.pockettodo.ui.TaskEditorActivity
+import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -44,15 +46,23 @@ object WidgetRenderer {
         val context: Context,
         val widgetId: Int,
         val tasks: List<Task>,
-        val today: LocalDate = LocalDate.now(),
-        val now: Long = System.currentTimeMillis(),
+        val today: LocalDate,
+        val now: Long,
         val use24h: Boolean = DateFormat.is24HourFormat(context),
     )
 
     private val shortDate = DateTimeFormatter.ofPattern("EEE d MMM")
 
-    fun render(context: Context, widgetId: Int, tasks: List<Task>, size: Size): RemoteViews {
-        val ctx = Ctx(context, widgetId, tasks)
+    fun render(
+        context: Context,
+        widgetId: Int,
+        tasks: List<Task>,
+        size: Size,
+        clock: Clock = Clock.systemDefaultZone(),
+    ): RemoteViews {
+        val now = clock.millis()
+        val today = Instant.ofEpochMilli(now).atZone(clock.zone).toLocalDate()
+        val ctx = Ctx(context, widgetId, tasks, today, now)
         val rv = when {
             size.heightDp in 1 until 110 -> nextUp(ctx)
             size.widthDp in 1 until 250 -> compact(ctx, size)

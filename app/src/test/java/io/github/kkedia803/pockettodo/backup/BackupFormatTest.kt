@@ -10,6 +10,7 @@ import io.github.kkedia803.pockettodo.data.TaskStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
@@ -18,6 +19,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 class BackupFormatTest {
@@ -75,7 +77,7 @@ class BackupFormatTest {
     @Test fun hostileEntriesAreSkipped() {
         val bytes = ByteArrayOutputStream().also { out ->
             ZipOutputStream(out).use { z ->
-                z.putNextEntry(ZipEntry(BackupFormat.MANIFEST)); z.write(BackupFormat.encodeManifest(manifest()).toByteArray()); z.closeEntry()
+                z.putNextEntry(ZipEntry(BackupFormat.MANIFEST)); z.write(BackupFormat.encodeManifest(manifest().copy(format = 1)).toByteArray()); z.closeEntry()
                 z.putNextEntry(ZipEntry(BackupFormat.DATA)); z.write(BackupFormat.encode(BackupData(tasks, ideas, attachments)).toByteArray()); z.closeEntry()
                 z.putNextEntry(ZipEntry("files/../../escaped.txt")); z.write(1); z.closeEntry()
                 z.putNextEntry(ZipEntry("files/databases/todo.db")); z.write(1); z.closeEntry()
@@ -135,6 +137,27 @@ class BackupFormatTest {
 
     @Test fun newBackupsAreLabelledWithTheNewName() {
         assertTrue(BackupFormat.encodeManifest(manifest()).contains("\"app\": \"pocket-todo\""))
+    }
+
+    @Test fun verifiesWrittenContentsWithoutExtractingFiles() {
+        assertEquals(manifest(), BackupFormat.verify(ByteArrayInputStream(backup())))
+    }
+
+    @Test fun detectsMediaThatDoesNotMatchTheRecordedChecksum() {
+        val out = ByteArrayOutputStream()
+        ZipInputStream(ByteArrayInputStream(backup())).use { source ->
+            ZipOutputStream(out).use { replacement ->
+                while (true) {
+                    val entry = source.nextEntry ?: break
+                    replacement.putNextEntry(ZipEntry(entry.name))
+                    if (entry.name == "files/ideas/idea-a.m4a") replacement.write("VOICE".toByteArray())
+                    else source.copyTo(replacement)
+                    replacement.closeEntry()
+                }
+            }
+        }
+        val error = assertThrows(BackupException::class.java) { BackupFormat.verify(ByteArrayInputStream(out.toByteArray())) }
+        assertEquals("The backup failed its integrity check", error.message)
     }
 
     @Test fun anchorDayRoundTrips() {

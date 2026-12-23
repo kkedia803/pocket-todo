@@ -44,4 +44,12 @@ class RecurrenceTest {
         assertEquals(d(2027, 1, 4), Recurrence.WEEKDAYS.next(d(2027, 1, 1))) // Fri → Mon
         assertEquals(d(2027, 1, 1), Recurrence.NONE.next(d(2027, 1, 1)))
     }
+
+    @Test fun firstMonthlyCompletionAfterRolloverUsesTheOriginalDay() {
+        val original = Task(title = "Rent", date = d(2027, 1, 31).toEpochDay(), recurrence = Recurrence.MONTHLY)
+        val carried = original.copy(date = d(2027, 2, 3).toEpochDay(), rolloverCount = 3)
+        assertEquals(31, carried.monthlyAnchor)
+        assertEquals(d(2027, 2, 28), carried.recurrence.next(carried.localDate!!, carried.monthlyAnchor))
+        assertEquals(31, carried.copy(anchorDay = 31, rolloverCount = 0).monthlyAnchor)
+    }
 }

@@ -90,4 +90,10 @@ object ReminderPlanner {
             .map { (_, evs) -> evs.maxBy { it.atMillis } }
             .sortedBy { it.atMillis }
     }
+
+    internal const val EARLY_ALARM_TOLERANCE_MILLIS = 30_000L
+
+    /** After a clock rollback, start from the new time. Normal early deliveries may overlap. */
+    internal fun catchUpStart(lastCheck: Long?, now: Long): Long =
+        lastCheck?.takeIf { it <= now + EARLY_ALARM_TOLERANCE_MILLIS } ?: now
 }

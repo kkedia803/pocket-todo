@@ -38,7 +38,7 @@ class TaskListsTest {
         val t = Task(title = "x", date = d + 1, rolloverCount = 0, deferCount = 2, recurrence = Recurrence.DAILY)
         assertEquals("Tomorrow · Deferred 2× · Daily", TaskLists.meta(t, today))
         val late = Task(title = "y", date = d, rolloverCount = 2, dueMinutes = 18 * 60)
-        assertEquals("6:00 PM · Carried over 2 days", TaskLists.meta(late, today))
+        assertEquals("${TaskLists.timeLabel(18 * 60)} · Carried over 2 days", TaskLists.meta(late, today))
         assertEquals("Carried over 2 days", TaskLists.meta(late, today, skipTime = true))
     }
 

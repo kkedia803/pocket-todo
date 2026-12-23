@@ -5,7 +5,6 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import io.github.kkedia803.pockettodo.data.TaskRepository
 import io.github.kkedia803.pockettodo.notify.ReminderScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +54,6 @@ class DayChangeReceiver : BroadcastReceiver() {
             try {
                 // Post reminders missed while the phone was off / the app was killed, then redraw.
                 ReminderScheduler.catchUp(context)
-                TaskRepository.get(context).rolloverAndRefresh()
             } finally {
                 DayChangeScheduler.schedule(context)
                 pending.finish()

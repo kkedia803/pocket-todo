@@ -47,7 +47,7 @@ class V7ScreenshotTest {
     @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5, maxPercentDifference = 1.0)
 
     private val today = LocalDate.of(2026, 12, 8)
-    private val now = System.currentTimeMillis()
+    private val now = screenshotClock.millis()
 
     /** A year of plausible activity: busier on weekdays, a quiet stretch in August. */
     private val history: List<Task> = run {
@@ -99,7 +99,7 @@ class V7ScreenshotTest {
             1L to listOf(a(1, 1, MediaKind.IMAGE, "IMG_2041.jpg", "image/jpeg", 2_400_000), a(2, 1, MediaKind.VIDEO, "walkthrough.mp4", "video/mp4", 18_000_000, 31_000)),
             3L to listOf(a(3, 3, MediaKind.FILE, "brief.pdf", "application/pdf", 380_000), a(4, 3, MediaKind.AUDIO, "voice memo.m4a", "audio/mp4", 900_000, 64_000)),
         )
-        WithRegistry { TodoTheme { CalmHome(emptyList(), notificationsOff = false, actions = HomeActions(), initialTab = 3, ideas = ideas, ideaMedia = media,
+        WithRegistry { TodoTheme { CalmHome(emptyList(), notificationsOff = false, actions = HomeActions(), initialTab = 3, ideas = ideas, ideaMedia = media, clock = screenshotClock,
             ideaActions = IdeaActions(mediaItem = { at -> MediaItem(-at.id, File(at.fileName), at.kind, at.mimeType, at.displayName, at.sizeBytes, at.durationMs, attachment = at) })) } }
     }
 

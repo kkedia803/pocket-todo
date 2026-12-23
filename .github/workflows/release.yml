@@ -1,0 +1,86 @@
+name: Android release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pocket-todo-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: release
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the tag points to a commit on main
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          git merge-base --is-ancestor HEAD origin/main
+      - uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-disabled: true
+      - name: Install Android SDK packages
+        run: sdkmanager 'platforms;android-35' 'build-tools;34.0.0' 'build-tools;35.0.0'
+      - name: Verify tests, screenshots, and lint
+        run: ./gradlew --no-daemon --continue verifyPaparazziDebug lintDebug
+      - name: Sign the release APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.POCKET_TODO_KEYSTORE_BASE64 }}
+          POCKET_TODO_STORE_PASSWORD: ${{ secrets.POCKET_TODO_STORE_PASSWORD }}
+          POCKET_TODO_KEY_ALIAS: ${{ secrets.POCKET_TODO_KEY_ALIAS }}
+          POCKET_TODO_KEY_PASSWORD: ${{ secrets.POCKET_TODO_KEY_PASSWORD }}
+        run: |
+          : "${KEYSTORE_BASE64:?Set the release keystore secret}"
+          : "${POCKET_TODO_STORE_PASSWORD:?Set the release store password secret}"
+          : "${POCKET_TODO_KEY_ALIAS:?Set the release key alias secret}"
+          : "${POCKET_TODO_KEY_PASSWORD:?Set the release key password secret}"
+          umask 077
+          export POCKET_TODO_KEYSTORE="$(mktemp "$RUNNER_TEMP/pocket-todo-keystore.XXXXXX")"
+          trap 'rm -f -- "$POCKET_TODO_KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$POCKET_TODO_KEYSTORE"
+          unset KEYSTORE_BASE64
+          ./gradlew --no-daemon assembleRelease
+      - name: Verify signature, version, and APK alignment
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          EXPECTED_CERT: ${{ vars.POCKET_TODO_CERT_SHA256 }}
+        run: |
+          : "${EXPECTED_CERT:?Set the expected signing certificate fingerprint}"
+          build_tools="$ANDROID_HOME/build-tools/35.0.0"
+          apk=app/build/outputs/apk/release/app-release.apk
+          signature="$("$build_tools/apksigner" verify --print-certs "$apk")"
+          actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<< "$signature")"
+          expected="$(tr -d '[:space:]:' <<< "$EXPECTED_CERT" | tr '[:upper:]' '[:lower:]')"
+          [[ "$actual" =~ ^[0-9a-f]{64}$ && "$actual" == "$expected" ]] || { echo 'Unexpected signing certificate'; exit 1; }
+          metadata="$("$build_tools/aapt" dump badging "$apk")"
+          version="$(sed -n "s/^package: .*versionName='\([^']*\)'.*/\1/p" <<< "$metadata")"
+          [[ "v$version" == "$RELEASE_TAG" ]] || { echo 'APK version does not match the tag'; exit 1; }
+          "$build_tools/zipalign" -c -P 16 4 "$apk"
+          mkdir -p dist
+          cp -- "$apk" "dist/pocket-todo-$RELEASE_TAG.apk"
+          (cd dist && sha256sum -- "pocket-todo-$RELEASE_TAG.apk" > SHA256SUMS)
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          flags=(--verify-tag --generate-notes --title "Pocket Todo $RELEASE_TAG")
+          if [[ "$RELEASE_TAG" == *-* ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$RELEASE_TAG" "${flags[@]}" "dist/pocket-todo-$RELEASE_TAG.apk" dist/SHA256SUMS

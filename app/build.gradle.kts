@@ -6,6 +6,15 @@ plugins {
     id("app.cash.paparazzi")
 }
 
+val releaseKeystore = providers.environmentVariable("POCKET_TODO_KEYSTORE").orNull
+val releaseStorePassword = providers.environmentVariable("POCKET_TODO_STORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("POCKET_TODO_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("POCKET_TODO_KEY_PASSWORD").orNull
+val signingInputs = listOf(releaseKeystore, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
+require(signingInputs.all { it.isNullOrBlank() } || signingInputs.none { it.isNullOrBlank() }) {
+    "Set all four POCKET_TODO signing variables or leave them all unset for an unsigned release build."
+}
+
 android {
     namespace = "io.github.kkedia803.pockettodo"
     compileSdk = 35
@@ -18,13 +27,20 @@ android {
         versionName = "1.0.0-beta.1"
     }
 
+    val releaseSigning = releaseKeystore?.takeIf { it.isNotBlank() }?.let { path ->
+        signingConfigs.create("release") {
+            storeFile = file(path)
+            storePassword = releaseStorePassword
+            keyAlias = releaseKeyAlias
+            keyPassword = releaseKeyPassword
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with the debug key so `assembleRelease` produces an installable APK.
-            // Replace with your own signing config before publishing anywhere.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = releaseSigning
         }
     }
 
@@ -38,6 +54,12 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+    testOptions.unitTests.all {
+        // Keep the rendering environment consistent across developer machines and CI.
+        it.systemProperty("user.language", "en")
+        it.systemProperty("user.country", "US")
+        it.systemProperty("user.timezone", "UTC")
     }
 }
 

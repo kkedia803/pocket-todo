@@ -30,13 +30,15 @@ class TodoWidgetReceiver : AppWidgetProvider() {
             return
         }
         val widgetId = intent.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        if (widgetId !in WidgetUpdater.ids(context)) return
         val taskId = intent.getLongExtra(EXTRA_TASK_ID, -1L)
         val arg = intent.getIntExtra(EXTRA_ARG, 0)
         async {
             when (action) {
                 // UI-only changes: no database access, redraw from the in-memory snapshot.
                 ACTION_SET_FILTER -> {
-                    WidgetState.setFilter(context, widgetId, TaskFilter.entries.getOrElse(arg) { TaskFilter.TODAY })
+                    val filter = TaskFilter.entries.getOrNull(arg) ?: return@async
+                    WidgetState.setFilter(context, widgetId, filter)
                     WidgetUpdater.update(context, widgetId)
                 }
                 ACTION_CYCLE -> {
@@ -44,6 +46,7 @@ class TodoWidgetReceiver : AppWidgetProvider() {
                     WidgetUpdater.update(context, widgetId)
                 }
                 ACTION_PAGE -> {
+                    if (arg != -1 && arg != 1) return@async
                     WidgetState.setPage(context, widgetId, WidgetState.page(context, widgetId) + arg)
                     WidgetUpdater.update(context, widgetId)
                 }

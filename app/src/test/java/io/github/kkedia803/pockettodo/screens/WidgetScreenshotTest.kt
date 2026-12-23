@@ -15,7 +15,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
 
-private val today get() = LocalDate.now().toEpochDay()
+private val today = LocalDate.now(screenshotClock).toEpochDay()
 
 private fun sampleTasks(d: Long = today) = listOf(
     Task(id = 1, title = "Submit quarterly report", priority = Priority.HIGH, date = d, dueMinutes = 23 * 60 + 59, createdAt = 1),
@@ -38,7 +38,7 @@ private fun Paparazzi.widgets(name: String, wall: IntArray, tasks: List<Task>) {
     }
     fun add(w: Int, h: Int) {
         val holder = FrameLayout(ctx)
-        holder.addView(WidgetRenderer.render(ctx, 1, tasks, WidgetRenderer.Size(w, h)).apply(ctx, holder))
+        holder.addView(WidgetRenderer.render(ctx, 1, tasks, WidgetRenderer.Size(w, h), screenshotClock).apply(ctx, holder))
         column.addView(holder, LinearLayout.LayoutParams((w * dp).toInt(), (h * dp).toInt()).apply { bottomMargin = (14 * dp).toInt() })
     }
     add(358, 380)

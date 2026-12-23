@@ -38,11 +38,12 @@ object ReminderScheduler {
         val tasks = repo.getAll()
         val prefs = NotifySettings.load(context)
         // A little slack so an alarm delivered a few seconds early still counts.
-        val now = System.currentTimeMillis() + 30_000L
-        val last = lastCheck(context) ?: now
-        ReminderPlanner.dueBetween(tasks, prefs, last, now).forEach { Notifier.post(context, it, tasks) }
-        setLastCheck(context, now)
-        schedule(context, tasks, now)
+        val now = System.currentTimeMillis()
+        val through = now + ReminderPlanner.EARLY_ALARM_TOLERANCE_MILLIS
+        val last = ReminderPlanner.catchUpStart(lastCheck(context), now)
+        ReminderPlanner.dueBetween(tasks, prefs, last, through).forEach { Notifier.post(context, it, tasks) }
+        setLastCheck(context, through)
+        schedule(context, tasks, through)
         // Due-soon / overdue styling in the widget changes at these moments too.
         WidgetUpdater.updateAll(context, fresh = true)
     }

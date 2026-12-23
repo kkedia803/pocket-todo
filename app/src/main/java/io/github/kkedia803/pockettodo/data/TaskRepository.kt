@@ -73,6 +73,7 @@ class TaskRepository private constructor(private val context: Context) {
                 status = if (date == null) TaskStatus.INACTIVE else TaskStatus.ACTIVE,
                 date = date?.toEpochDay(),
                 recurrence = if (date == null) Recurrence.NONE else recurrence,
+                anchorDay = date?.dayOfMonth?.takeIf { recurrence == Recurrence.MONTHLY },
                 dueMinutes = if (date == null) null else dueMinutes,
                 reminderMinutes = if (date == null || dueMinutes == null) null else reminderMinutes,
             )
@@ -99,7 +100,11 @@ class TaskRepository private constructor(private val context: Context) {
                 notes = notes.trim(),
                 priority = priority,
                 recurrence = recurrence,
-                anchorDay = if (recurrence == t.recurrence) t.anchorDay else null,
+                anchorDay = when {
+                    recurrence != Recurrence.MONTHLY -> null
+                    t.recurrence == Recurrence.MONTHLY -> t.monthlyAnchor
+                    else -> t.localDate?.dayOfMonth
+                },
                 dueMinutes = dueMinutes,
                 reminderMinutes = if (dueMinutes == null) null else reminderMinutes,
                 snoozeUntil = if (timeChanged) null else t.snoozeUntil,
@@ -125,7 +130,7 @@ class TaskRepository private constructor(private val context: Context) {
         var spawned: Long? = null
         if (t.recurrence != Recurrence.NONE) {
             val base = maxOf(t.localDate ?: today, today)
-            val anchor = if (t.recurrence == Recurrence.MONTHLY) t.anchorDay ?: (t.localDate ?: today).dayOfMonth else null
+            val anchor = t.monthlyAnchor
             spawned = dao.insert(
                 t.copy(
                     id = 0,
@@ -149,6 +154,7 @@ class TaskRepository private constructor(private val context: Context) {
                 status = TaskStatus.DONE,
                 completedAt = System.currentTimeMillis(),
                 completedOn = today.toEpochDay(),
+                anchorDay = t.monthlyAnchor,
                 spawnedId = spawned,
                 snoozeUntil = null,
             )
@@ -169,6 +175,7 @@ class TaskRepository private constructor(private val context: Context) {
             t.copy(
                 status = TaskStatus.ACTIVE,
                 date = maxOf(t.date ?: today, today),
+                anchorDay = t.monthlyAnchor,
                 completedAt = null,
                 completedOn = null,
                 spawnedId = null,
@@ -182,6 +189,7 @@ class TaskRepository private constructor(private val context: Context) {
             t.copy(
                 status = TaskStatus.ACTIVE,
                 date = date.toEpochDay(),
+                anchorDay = t.monthlyAnchor,
                 deferCount = t.deferCount + 1,
                 rolloverCount = 0,
                 snoozeUntil = null,
@@ -198,7 +206,7 @@ class TaskRepository private constructor(private val context: Context) {
         val tomorrow = today.plusDays(1).toEpochDay()
         val open = TaskLists.openToday(dao.getAll(), today)
         open.forEach { t ->
-            dao.update(t.copy(date = tomorrow, deferCount = t.deferCount + 1, rolloverCount = 0, snoozeUntil = null))
+            dao.update(t.copy(date = tomorrow, anchorDay = t.monthlyAnchor, deferCount = t.deferCount + 1, rolloverCount = 0, snoozeUntil = null))
         }
         onChanged()
         return open.size
@@ -219,7 +227,8 @@ class TaskRepository private constructor(private val context: Context) {
 
     suspend fun activate(id: Long, date: LocalDate = LocalDate.now()) {
         val t = dao.getById(id) ?: return
-        dao.update(t.copy(status = TaskStatus.ACTIVE, date = date.toEpochDay(), rolloverCount = 0, anchorDay = null))
+        val anchor = date.dayOfMonth.takeIf { t.recurrence == Recurrence.MONTHLY }
+        dao.update(t.copy(status = TaskStatus.ACTIVE, date = date.toEpochDay(), rolloverCount = 0, anchorDay = anchor))
         onChanged()
     }
 

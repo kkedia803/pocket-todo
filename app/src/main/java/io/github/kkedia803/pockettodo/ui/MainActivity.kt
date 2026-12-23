@@ -95,6 +95,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
+import io.github.kkedia803.pockettodo.backup.BackupManager
 import io.github.kkedia803.pockettodo.data.Attachment
 import io.github.kkedia803.pockettodo.data.Idea
 import io.github.kkedia803.pockettodo.data.OwnerType
@@ -120,6 +121,8 @@ import io.github.kkedia803.pockettodo.ui.theme.PriorityRing
 import io.github.kkedia803.pockettodo.ui.theme.TodoTheme
 import io.github.kkedia803.pockettodo.widget.TodoWidgetReceiver
 import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -131,7 +134,10 @@ class MainActivity : ComponentActivity() {
         DayChangeScheduler.schedule(this)
         Notifier.createChannels(this)
         // Remove media copies left behind if the app was killed while a sheet was open (older than a day).
-        lifecycleScope.launch { MediaRepository.get(this@MainActivity).sweepOrphans() }
+        lifecycleScope.launch {
+            BackupManager.get(this@MainActivity).clearRestoreStaging()
+            MediaRepository.get(this@MainActivity).sweepOrphans()
+        }
         setContent { TodoTheme { AppRoot() } }
     }
 
@@ -242,12 +248,13 @@ fun CalmHome(
     ideaActions: IdeaActions = IdeaActions(),
     ideaMedia: Map<Long, List<Attachment>> = emptyMap(),
     taskMediaCounts: Map<Long, Int> = emptyMap(),
+    clock: Clock = Clock.systemDefaultZone(),
 ) {
     val context = LocalContext.current
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     var showDone by rememberSaveable { mutableStateOf(false) }
-    val today = LocalDate.now()
-    val now = System.currentTimeMillis()
+    val now = clock.millis()
+    val today = Instant.ofEpochMilli(now).atZone(clock.zone).toLocalDate()
     val use24h = remember { DateFormat.is24HourFormat(context) }
 
     val open = remember(all, today) { TaskLists.openToday(all, today) }
@@ -318,7 +325,11 @@ fun CalmHome(
                 }
             }
             if (ideasTab) {
-                item(key = "ideas") { Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { IdeasContent(ideas, ideaActions, ideaMedia) } }
+                item(key = "ideas") {
+                    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        IdeasContent(ideas, ideaActions, ideaMedia, today, clock.zone)
+                    }
+                }
             } else if (rows.isEmpty()) {
                 item(key = "empty") { EmptyState(tab, allDone = tab == 0 && doneToday.isNotEmpty()) }
             } else {
