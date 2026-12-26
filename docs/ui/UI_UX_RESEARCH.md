@@ -26,7 +26,7 @@ Based on their own sites and third-party comparisons, not on hands-on use.
 | [TickTick](https://ticktick.com/) | Very broad: habits, timer, calendar views | Voice capture up front | Density; reviewers call it cluttered with everything on |
 | [Things 3](https://culturedcode.com/things/) | Calm, praised design (Apple only) | Generous spacing, clear grouping, few controls | |
 | [Tasks.org](https://tasks.org/) | Open source, very customisable | Good proof that offline and private is a selling point | Too many options to start with (my judgement) |
-| Microsoft To Do | Simple, free | A focused "today" view | |
+| Microsoft To Do (retiring June 2027, see `docs/USER_COMPLAINTS.md`) | Simple, free | A focused "today" view | |
 
 Pocket Todo's edge is **offline, private, widget first, calm**. Every change should protect that.
 
