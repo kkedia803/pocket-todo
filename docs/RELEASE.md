@@ -12,6 +12,7 @@ An ordinary release build produces an unsigned APK. To produce a locally signed 
 
 Install a signed candidate on a phone before publishing. Check these flows with disposable data.
 
+- Set the real feedback address in `ui/Feedback.kt` (`FEEDBACK_EMAIL`). It ships as a placeholder.
 - Add and resize the widget. Add, complete and defer a task from it, then reboot and confirm the widget updates.
 - Schedule a reminder, verify delivery and its action buttons, then change the time zone and verify the next planned reminder.
 - Share text and a file into Pocket Todo. Record a voice note and attach a file to a task.

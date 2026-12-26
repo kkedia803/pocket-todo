@@ -627,7 +627,9 @@ private fun SettingsScreen(onBack: () -> Unit) {
         }
 
         SectionHeader("Feedback")
-        SettingValue("Send feedback", "Opens a public GitHub issue in your browser. Needs a GitHub account", "") { sendFeedback(context) }
+        SettingValue("Email feedback", "Opens a draft in your email app", "") { emailFeedback(context) }
+        SettingDivider()
+        SettingValue("Report on GitHub", "A public issue, in your browser. Needs a GitHub account", "") { sendFeedback(context) }
 
         AboutFooter()
     }
