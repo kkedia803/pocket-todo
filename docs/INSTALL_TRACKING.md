@@ -73,5 +73,6 @@ is worth more than any number.
 
 ## Not verified
 
+- The 14-day traffic window comes from prior knowledge of GitHub; I did not re-check it.
 - How GitHub treats bot or repeated downloads; it doesn't say in what I read.
 - Current pricing of the services named.
