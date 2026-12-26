@@ -8,7 +8,8 @@ import java.time.LocalDate
  *  - dates: today, tonight, tomorrow/tmrw/tmr, mon…sun / monday…sunday, next week, someday
  *  - times: 6pm, 6:30pm, 18:30, at 9, at 9am
  *  - priority: !high !med !low, !3 !2 !1, !!! !! !
- *  - repeat: daily, every day, weekdays, weekly, every week, monthly, every month
+ *  - repeat: daily, every day, weekdays, weekly, every week, monthly, every month,
+ *    every 2 weeks, every other day, every monday, every tue and thu
  * Matched words are removed from the title.
  */
 object QuickParse {
@@ -35,6 +36,36 @@ object QuickParse {
         "sunday" to DayOfWeek.SUNDAY,
     )
 
+    /** Short forms that are only safe straight after "every". */
+    private val daysAfterEvery = days + mapOf("sat" to DayOfWeek.SATURDAY, "sun" to DayOfWeek.SUNDAY)
+    private val units = mapOf(
+        "day" to RepeatUnit.DAY, "days" to RepeatUnit.DAY, "week" to RepeatUnit.WEEK, "weeks" to RepeatUnit.WEEK,
+        "month" to RepeatUnit.MONTH, "months" to RepeatUnit.MONTH,
+    )
+
+    /** "every 3 weeks", "every other day", "every tue and thu". Returns the repeat and how many words it took. */
+    private fun parseEvery(words: List<String>, at: Int): Pair<Recurrence, Int>? {
+        fun word(i: Int) = words.getOrNull(i)?.lowercase()?.trimEnd(',', '.')
+        val first = word(at + 1) ?: return null
+        units[first]?.let { return Recurrence.every(1, it) to 2 }
+        if (first == "weekday") return Recurrence.WEEKDAYS to 2
+        val count = if (first == "other") 2 else first.toIntOrNull()
+        if (count != null) {
+            val unit = units[word(at + 2)] ?: return null
+            return if (count in 1..Recurrence.MAX_EVERY) Recurrence.every(count, unit) to 3 else null
+        }
+        val chosen = mutableListOf<DayOfWeek>()
+        var i = at + 1
+        while (true) {
+            val joined = word(i) == "and" || word(i) == "&"
+            val found = word(if (joined) i + 1 else i)?.split(',')?.map { daysAfterEvery[it] } ?: break
+            if (found.any { it == null } || (joined && chosen.isEmpty())) break
+            chosen += found.filterNotNull()
+            i += if (joined) 2 else 1
+        }
+        return if (chosen.isEmpty()) null else Recurrence.on(chosen) to (i - at)
+    }
+
     private val ampm = Regex("""(?i)^(\d{1,2})(?::(\d{2}))?\s*(am|pm)$""")
     private val h24 = Regex("""^(\d{1,2}):(\d{2})$""")
 
@@ -46,6 +77,7 @@ object QuickParse {
         var minutes: Int? = null
         var priority: Int? = null
         var recurrence: Recurrence? = null
+        var startOnChosenDay = false
 
         var i = 0
         while (i < words.size) {
@@ -70,14 +102,11 @@ object QuickParse {
                 w == "weekdays" -> { recurrence = Recurrence.WEEKDAYS; consume() }
                 w == "weekly" -> { recurrence = Recurrence.WEEKLY; consume() }
                 w == "monthly" -> { recurrence = Recurrence.MONTHLY; consume() }
-                w == "every" && next in setOf("day", "week", "month", "weekday") -> {
-                    recurrence = when (next) {
-                        "day" -> Recurrence.DAILY
-                        "week" -> Recurrence.WEEKLY
-                        "month" -> Recurrence.MONTHLY
-                        else -> Recurrence.WEEKDAYS
-                    }
-                    consume(2); i++
+                w == "every" && parseEvery(words, i) != null -> {
+                    val (repeat, used) = parseEvery(words, i)!!
+                    recurrence = repeat
+                    if (repeat.days.isNotEmpty() && repeat != Recurrence.WEEKDAYS) startOnChosenDay = true
+                    consume(used); i += used - 1
                 }
                 w.startsWith("!") -> {
                     val p = when (w) {
@@ -100,6 +129,9 @@ object QuickParse {
             }
             i++
         }
+
+        // "every tue" with no date starts on the next Tuesday, which may be today.
+        if (startOnChosenDay && date == null && !someday) date = recurrence?.next(today.minusDays(1))
 
         val title = words.filterIndexed { idx, _ -> keep[idx] }.joinToString(" ").trim()
         return Result(

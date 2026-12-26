@@ -1,5 +1,6 @@
 package io.github.kkedia803.pockettodo.device
 
+import java.time.DayOfWeek
 import android.net.Uri
 import io.github.kkedia803.pockettodo.backup.BackupFormat
 import io.github.kkedia803.pockettodo.backup.BackupManager
@@ -87,4 +88,35 @@ class DataTest {
         assertEquals(2, repo.getAll().size)
         assertFalse("removed once the backup had read it", media.file(attachment).exists())
     }
+
+    @Test fun aCustomRepeatIsStored() = runBlocking {
+        val repo = TaskRepository.get(app)
+        val repeat = Recurrence.on(listOf(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY))
+        val id = repo.add("Gym", LocalDate.now(), recurrence = repeat)
+        assertEquals(repeat, repo.get(id)?.recurrence)
+    }
+
+    @Test fun doneYesterdayLeavesTodaysOccurrenceOfAMissedDailyTask() = runBlocking {
+        val repo = TaskRepository.get(app)
+        val today = LocalDate.now()
+        val id = repo.add("Read", today.minusDays(1), recurrence = Recurrence.DAILY)
+        repo.rollover(today)
+
+        repo.markDoneYesterday(id)
+
+        val done = repo.get(id)!!
+        assertEquals(today.minusDays(1).toEpochDay(), done.completedOn)
+        assertEquals(today.toEpochDay(), repo.get(done.spawnedId!!)?.date)
+    }
+
+    @Test fun doneYesterdayOnTodaysOwnOccurrenceSchedulesTheOneAfter() = runBlocking {
+        val repo = TaskRepository.get(app)
+        val today = LocalDate.now()
+        val id = repo.add("Stretch", today, recurrence = Recurrence.DAILY)
+
+        repo.markDoneYesterday(id)
+
+        assertEquals(today.plusDays(1).toEpochDay(), repo.get(repo.get(id)!!.spawnedId!!)?.date)
+    }
 }
+

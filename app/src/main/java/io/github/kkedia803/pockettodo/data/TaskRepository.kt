@@ -7,6 +7,7 @@ import io.github.kkedia803.pockettodo.notify.ReminderScheduler
 import io.github.kkedia803.pockettodo.widget.WidgetUpdater
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /**
  * Single place for every business rule. Each write refreshes all placed widgets and
@@ -87,7 +88,7 @@ class TaskRepository private constructor(private val context: Context) {
                 status = if (date == null) TaskStatus.INACTIVE else TaskStatus.ACTIVE,
                 date = date?.toEpochDay(),
                 recurrence = if (date == null) Recurrence.NONE else recurrence,
-                anchorDay = date?.dayOfMonth?.takeIf { recurrence == Recurrence.MONTHLY },
+                anchorDay = date?.dayOfMonth?.takeIf { recurrence.isMonthly },
                 dueMinutes = if (date == null) null else dueMinutes,
                 reminderMinutes = if (date == null || dueMinutes == null) null else reminderMinutes,
             )
@@ -114,8 +115,8 @@ class TaskRepository private constructor(private val context: Context) {
                 priority = priority,
                 recurrence = recurrence,
                 anchorDay = when {
-                    recurrence != Recurrence.MONTHLY -> null
-                    t.recurrence == Recurrence.MONTHLY -> t.monthlyAnchor
+                    !recurrence.isMonthly -> null
+                    t.recurrence.isMonthly -> t.monthlyAnchor
                     else -> t.localDate?.dayOfMonth
                 },
                 dueMinutes = dueMinutes,
@@ -141,11 +142,21 @@ class TaskRepository private constructor(private val context: Context) {
     /** Completes (never un-completes); used by the notification "Mark done" action. */
     suspend fun markDone(id: Long) = setDone(id, true)
 
-    private suspend fun complete(t: Task) {
+    /** For a task that was finished yesterday but not ticked off then. */
+    suspend fun markDoneYesterday(id: Long) = mutate(id) { t ->
+        if (t.isDone) return@mutate false
+        complete(t, LocalDate.now().minusDays(1))
+        true
+    }
+
+    private suspend fun complete(t: Task, on: LocalDate = LocalDate.now()) {
         val today = LocalDate.now()
         var spawned: Long? = null
         if (t.recurrence != Recurrence.NONE) {
-            val base = maxOf(t.localDate ?: today, today)
+            // The next one counts from the day it was done. Today's own occurrence (not one carried over)
+            // ticked as "yesterday" was done early, so it counts from today, like finishing it now.
+            val early = t.localDate == today && t.rolloverCount == 0
+            val base = if (on == today || early) maxOf(t.localDate ?: today, today) else on
             val anchor = t.monthlyAnchor
             spawned = dao.insert(
                 t.copy(
@@ -168,8 +179,8 @@ class TaskRepository private constructor(private val context: Context) {
         dao.update(
             t.copy(
                 status = TaskStatus.DONE,
-                completedAt = System.currentTimeMillis(),
-                completedOn = today.toEpochDay(),
+                completedAt = System.currentTimeMillis() - ChronoUnit.DAYS.between(on, today) * 86_400_000L,
+                completedOn = on.toEpochDay(),
                 anchorDay = t.monthlyAnchor,
                 spawnedId = spawned,
                 snoozeUntil = null,
@@ -242,7 +253,7 @@ class TaskRepository private constructor(private val context: Context) {
     }
 
     suspend fun activate(id: Long, date: LocalDate = LocalDate.now()) = mutate(id) { t ->
-        val anchor = date.dayOfMonth.takeIf { t.recurrence == Recurrence.MONTHLY }
+        val anchor = date.dayOfMonth.takeIf { t.recurrence.isMonthly }
         dao.update(t.copy(status = TaskStatus.ACTIVE, date = date.toEpochDay(), rolloverCount = 0, anchorDay = anchor))
         true
     }

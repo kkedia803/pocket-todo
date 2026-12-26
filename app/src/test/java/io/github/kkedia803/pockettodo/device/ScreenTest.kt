@@ -107,4 +107,31 @@ class ScreenTest {
                 .assertIsOff()
         }
     }
+
+    @Test fun aCustomRepeatCanBePickedAndSurvivesRecreation() {
+        ActivityScenario.launch<TaskEditorActivity>(Intent(app, TaskEditorActivity::class.java)).use { scenario ->
+            compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Gym")
+            compose.onNodeWithText("⟳  No repeat").performSemanticsAction(SemanticsActions.OnClick)
+            compose.onNodeWithText("Custom…").performSemanticsAction(SemanticsActions.OnClick)
+            compose.onNodeWithText("On days").performClick()
+            compose.onNodeWithText("Tue").performClick()
+            scenario.recreate()
+            compose.onNodeWithText("Thu").performClick()
+            compose.onNodeWithText("OK").performClick()
+            compose.onNodeWithText("⟳  Every Tue, Thu").assertExists()
+        }
+    }
+
+    @Test fun theTaskSheetCanMarkATaskDoneYesterday() {
+        val repo = TaskRepository.get(app)
+        val id = runBlocking { repo.add("Water the plants", LocalDate.now()) }
+        val intent = Intent(app, TaskEditorActivity::class.java).putExtra(TaskEditorActivity.EXTRA_TASK_ID, id)
+        ActivityScenario.launch<TaskEditorActivity>(intent).use {
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("I did this yesterday").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("I did this yesterday").performSemanticsAction(SemanticsActions.OnClick)
+            compose.waitUntil(5_000) { runBlocking { repo.get(id)?.isDone == true } }
+            assertEquals(LocalDate.now().minusDays(1).toEpochDay(), runBlocking { repo.get(id)?.completedOn })
+        }
+    }
 }
+

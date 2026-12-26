@@ -1,5 +1,8 @@
 package io.github.kkedia803.pockettodo.ui
 
+import java.util.Locale
+import java.time.DayOfWeek
+import io.github.kkedia803.pockettodo.data.RepeatUnit
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
@@ -368,6 +371,7 @@ private fun TaskSheet(taskId: Long, close: () -> Unit) {
     var dueMinutes by rememberSaveable { mutableStateOf<Int?>(null) }
     var reminder by rememberSaveable { mutableStateOf<Int?>(null) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var customRepeat by rememberSaveable { mutableStateOf(false) }
     var showDate by rememberSaveable { mutableStateOf(false) }
     var showTime by rememberSaveable { mutableStateOf(false) }
     val media = remember { MediaRepository.get(context) }
@@ -433,6 +437,13 @@ private fun TaskSheet(taskId: Long, close: () -> Unit) {
             }
         }
 
+        // Not offered for a task planned for later.
+        if (!t.isDone && t.localDate?.isAfter(today) != true) {
+            TextButton(onClick = { act { repo.markDoneYesterday(t.id) } }) {
+                Text("I did this yesterday", fontWeight = FontWeight.SemiBold)
+            }
+        }
+
         Spacer(Modifier.height(14.dp))
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(1.dp, Calm.border(), RoundedCornerShape(16.dp))
@@ -470,9 +481,10 @@ private fun TaskSheet(taskId: Long, close: () -> Unit) {
             Box {
                 DetailRow("⟳", "Repeat", recurrence.label, enabled = timed) { repeatMenu = true }
                 DropdownMenu(expanded = repeatMenu, onDismissRequest = { repeatMenu = false }) {
-                    Recurrence.entries.forEach { r ->
+                    Recurrence.presets.forEach { r ->
                         DropdownMenuItem(text = { Text(r.label) }, onClick = { recurrence = r; repeatMenu = false })
                     }
+                    DropdownMenuItem(text = { Text("Custom…") }, onClick = { repeatMenu = false; customRepeat = true })
                 }
             }
         }
@@ -501,6 +513,9 @@ private fun TaskSheet(taskId: Long, close: () -> Unit) {
         }
     }
 
+    if (customRepeat) {
+        CustomRepeatDialog(recurrence, onDismiss = { customRepeat = false }) { recurrence = it; customRepeat = false }
+    }
     if (showDate) {
         DatePickDialog(today, onDismiss = { showDate = false }) { d -> act { repo.deferTo(t.id, d) } }
     }
@@ -763,16 +778,67 @@ private fun PrioritySegments(selected: Int, onSelect: (Int) -> Unit) {
 @Composable
 private fun RepeatButton(value: Recurrence, onChange: (Recurrence) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    var custom by rememberSaveable { mutableStateOf(false) }
+    if (custom) CustomRepeatDialog(value, onDismiss = { custom = false }) { onChange(it); custom = false }
     Box {
         TextButton(onClick = { open = true }) {
             Text("⟳  " + value.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            Recurrence.entries.forEach { r ->
+            Recurrence.presets.forEach { r ->
                 DropdownMenuItem(text = { Text(r.label) }, onClick = { onChange(r); open = false })
             }
+            DropdownMenuItem(text = { Text("Custom…") }, onClick = { open = false; custom = true })
         }
     }
+}
+
+/** "Every N days, weeks or months", or a choice of weekdays. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun CustomRepeatDialog(initial: Recurrence, onDismiss: () -> Unit, onPick: (Recurrence) -> Unit) {
+    var byDays by rememberSaveable { mutableStateOf(initial.days.isNotEmpty()) }
+    var every by rememberSaveable { mutableIntStateOf(initial.every) }
+    var unit by rememberSaveable { mutableStateOf(initial.unit ?: RepeatUnit.WEEK) }
+    var dayBits by rememberSaveable { mutableIntStateOf(initial.days.fold(0) { bits, d -> bits or (1 shl d.ordinal) }) }
+    val chosen = DayOfWeek.entries.filter { dayBits and (1 shl it.ordinal) != 0 }
+    val result = if (byDays) Recurrence.on(chosen) else Recurrence.every(every, unit)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Repeat") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChoiceChip("Every…", selected = !byDays) { byDays = false }
+                    ChoiceChip("On days", selected = byDays) { byDays = true }
+                }
+                if (byDays) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DayOfWeek.entries.forEach { d ->
+                            ChoiceChip(d.getDisplayName(java.time.format.TextStyle.SHORT, Locale.ENGLISH), selected = d in chosen) {
+                                dayBits = dayBits xor (1 shl d.ordinal)
+                            }
+                        }
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { every-- }, enabled = every > 1) { Text("−", fontSize = 22.sp) }
+                        Text("$every", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        TextButton(onClick = { every++ }, enabled = every < Recurrence.MAX_EVERY) { Text("+", fontSize = 22.sp) }
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        RepeatUnit.entries.forEach { u ->
+                            ChoiceChip(u.plural.replaceFirstChar { it.uppercase() }, selected = unit == u) { unit = u }
+                        }
+                    }
+                }
+                Text(result.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton(onClick = { onPick(result) }, enabled = !byDays || chosen.isNotEmpty()) { Text("OK") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 @Composable
