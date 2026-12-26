@@ -1,5 +1,7 @@
 package io.github.kkedia803.pockettodo.device
 
+import io.github.kkedia803.pockettodo.ui.Welcome
+import org.junit.Before
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -42,6 +44,8 @@ class ScreenTest {
     private val compose = createEmptyComposeRule()
 
     @get:Rule val rules: RuleChain = RuleChain.outerRule(FreshApp()).around(compose)
+
+    @Before fun pastTheWelcomeScreen() = Welcome.markSeen(app)
 
     private fun media() = File(app.filesDir, "media").walk().filter { it.isFile }.toList()
 
@@ -111,14 +115,14 @@ class ScreenTest {
     @Test fun aCustomRepeatCanBePickedAndSurvivesRecreation() {
         ActivityScenario.launch<TaskEditorActivity>(Intent(app, TaskEditorActivity::class.java)).use { scenario ->
             compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Gym")
-            compose.onNodeWithText("⟳  No repeat").performSemanticsAction(SemanticsActions.OnClick)
+            compose.onNodeWithText("No repeat").performSemanticsAction(SemanticsActions.OnClick)
             compose.onNodeWithText("Custom…").performSemanticsAction(SemanticsActions.OnClick)
             compose.onNodeWithText("On days").performClick()
             compose.onNodeWithText("Tue").performClick()
             scenario.recreate()
             compose.onNodeWithText("Thu").performClick()
             compose.onNodeWithText("OK").performClick()
-            compose.onNodeWithText("⟳  Every Tue, Thu").assertExists()
+            compose.onNodeWithText("Every Tue, Thu").assertExists()
         }
     }
 
@@ -127,11 +131,34 @@ class ScreenTest {
         val id = runBlocking { repo.add("Water the plants", LocalDate.now()) }
         val intent = Intent(app, TaskEditorActivity::class.java).putExtra(TaskEditorActivity.EXTRA_TASK_ID, id)
         ActivityScenario.launch<TaskEditorActivity>(intent).use {
-            compose.waitUntil(5_000) { compose.onAllNodesWithText("I did this yesterday").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText("I did this yesterday").performSemanticsAction(SemanticsActions.OnClick)
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("✓  I did this yesterday").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("✓  I did this yesterday").performSemanticsAction(SemanticsActions.OnClick)
             compose.waitUntil(5_000) { runBlocking { repo.get(id)?.isDone == true } }
             assertEquals(LocalDate.now().minusDays(1).toEpochDay(), runBlocking { repo.get(id)?.completedOn })
         }
     }
-}
 
+    @Test fun theWelcomeScreenShowsOnceAndSkipLeadsToTheApp() {
+        app.getSharedPreferences("welcome", 0).edit().clear().commit()
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.onNodeWithText("Allow microphone").assertExists()
+            compose.onNodeWithText("Skip").performClick()
+            compose.onNodeWithText("Upcoming").assertExists()
+            scenario.recreate()
+            compose.onNodeWithText("Allow microphone").assertDoesNotExist()
+        }
+    }
+
+    @Test fun theBottomBarReachesEveryDestinationAndKeepsAnIdeaDraft() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText("Ideas").performClick()
+            compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Solar powered kettle")
+            compose.onNodeWithText("Calendar").performClick()
+            compose.onNodeWithText("best streak").assertExists()
+            compose.onNodeWithText("Settings").performClick()
+            compose.onNodeWithText("Add widget to home screen").assertExists()
+            compose.onNodeWithText("Ideas").performClick()
+            compose.onNodeWithText("Solar powered kettle").assertExists()
+        }
+    }
+}

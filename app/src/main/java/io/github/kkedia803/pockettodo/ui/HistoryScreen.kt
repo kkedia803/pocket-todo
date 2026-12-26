@@ -65,7 +65,8 @@ import java.time.format.DateTimeFormatter
 
 /** What the History screen can do; kept apart from the database so the UI is previewable. */
 class HistoryActions(
-    val back: () -> Unit = {},
+    /** Null when this is a destination of its own, with nothing to go back to. */
+    val back: (() -> Unit)? = null,
     val reopen: (Long) -> Unit = {},
     val open: (Long) -> Unit = {},
     val clearAll: () -> Unit = {},
@@ -101,8 +102,9 @@ fun HistoryContent(tasks: List<Task>, actions: HistoryActions, today: LocalDate 
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         item(key = "top") {
             Row(Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = actions.back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-                Text("History", fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp, modifier = Modifier.weight(1f))
+                actions.back?.let { back -> IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
+                Text("Calendar", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp,
+                    modifier = Modifier.weight(1f).padding(start = if (actions.back == null) 16.dp else 0.dp))
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
