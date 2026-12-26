@@ -27,3 +27,16 @@ Seven problems found in a review of `bb4f5da`, the cause of each, the chosen app
 ## Not covered
 
 Target SDK 36, the exact-alarm permission, an app bundle and store listing material (Play only).
+
+## Verification
+
+`./gradlew verifyPaparazziDebug lintDebug assembleDebug assembleRelease` passes (81 tests). The seven tests
+in `DataTest` and `ScreenTest` were also run against `bb4f5da`, where all seven fail.
+
+Not verified, because no phone or emulator was available. Check these by hand before a release:
+
+- Rotate while quick add has text and a photo, and while the audio recorder is running.
+- "Back up now", then rotate, leave the app, and confirm the file and the message.
+- A backup large enough to run more than 10 minutes, with the app closed (item 6).
+- A reminder that the phone delays (battery saver), then open the app.
+- TalkBack on the task list: the circle and the "Move to tomorrow" action.

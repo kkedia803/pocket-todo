@@ -125,6 +125,8 @@ widget always shows the right day anyway, but for reminders to arrive on time:
 | Microphone | Voice ideas and audio attachments (asked only when you record) |
 | Run at startup | Re-plan reminders after the phone restarts |
 
+A foreground-service (data sync) permission lets a large backup finish, with a notification while it runs.
+
 There's no internet, storage, camera or location permission. WorkManager supplies wake-lock, network-state, and foreground-service permissions for background work.
 
 ## Privacy

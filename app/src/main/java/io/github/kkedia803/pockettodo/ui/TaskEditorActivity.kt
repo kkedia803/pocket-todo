@@ -1,6 +1,7 @@
 package io.github.kkedia803.pockettodo.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -73,6 +74,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -104,6 +106,7 @@ import io.github.kkedia803.pockettodo.media.MediaRepository
 import io.github.kkedia803.pockettodo.media.StagedMedia
 import io.github.kkedia803.pockettodo.media.item
 import io.github.kkedia803.pockettodo.media.rememberMediaPicker
+import io.github.kkedia803.pockettodo.media.stagedMediaSaver
 import io.github.kkedia803.pockettodo.data.QuickParse
 import io.github.kkedia803.pockettodo.data.Recurrence
 import io.github.kkedia803.pockettodo.data.Reminders
@@ -165,25 +168,29 @@ private fun QuickAddSheet(defaultSomeday: Boolean, close: () -> Unit) {
     val askNotifications = rememberNotificationPermission()
     val media = remember { MediaRepository.get(context) }
     val player = rememberIdeaPlayer()
-    var staged by remember { mutableStateOf(listOf<StagedMedia>()) }
+    var staged by rememberSaveable(stateSaver = stagedMediaSaver) { mutableStateOf(listOf<StagedMedia>()) }
     val picker = rememberMediaPicker { staged = staged + it }
-    // Closing without saving throws away copies made for this sheet.
+    // Closing without saving throws away copies made for this sheet. Rotation also disposes the
+    // sheet, but the activity isn't finishing then and the copies are still wanted.
     val stagedNow by rememberUpdatedState(staged)
-    DisposableEffect(Unit) { onDispose { media.discard(stagedNow) } }
+    DisposableEffect(Unit) {
+        onDispose { if ((context as? Activity)?.isFinishing != false) media.discard(stagedNow) }
+    }
 
-    var text by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
+    // Saveable: the draft survives rotation, theme changes and the app being reclaimed.
+    var text by rememberSaveable { mutableStateOf("") }
+    var notes by rememberSaveable { mutableStateOf("") }
     // Explicit choices override what was parsed from the text.
-    var whenOverride by remember { mutableStateOf<When?>(if (defaultSomeday) When.SOMEDAY else null) }
-    var pickedDate by remember { mutableStateOf<LocalDate?>(null) }
-    var priorityOverride by remember { mutableStateOf<Int?>(null) }
-    var timeOverride by remember { mutableStateOf<Int?>(null) }
-    var timeCleared by remember { mutableStateOf(false) }
-    var reminder by remember { mutableStateOf(defaultReminder) }
-    var recurrenceOverride by remember { mutableStateOf<Recurrence?>(null) }
-    var addedCount by remember { mutableIntStateOf(0) }
-    var showDate by remember { mutableStateOf(false) }
-    var showTime by remember { mutableStateOf(false) }
+    var whenOverride by rememberSaveable { mutableStateOf<When?>(if (defaultSomeday) When.SOMEDAY else null) }
+    var pickedDate by rememberSaveable { mutableStateOf<LocalDate?>(null) }
+    var priorityOverride by rememberSaveable { mutableStateOf<Int?>(null) }
+    var timeOverride by rememberSaveable { mutableStateOf<Int?>(null) }
+    var timeCleared by rememberSaveable { mutableStateOf(false) }
+    var reminder by rememberSaveable { mutableStateOf(defaultReminder) }
+    var recurrenceOverride by rememberSaveable { mutableStateOf<Recurrence?>(null) }
+    var addedCount by rememberSaveable { mutableIntStateOf(0) }
+    var showDate by rememberSaveable { mutableStateOf(false) }
+    var showTime by rememberSaveable { mutableStateOf(false) }
 
     val parsed = QuickParse.parse(text, today)
     val effWhen = whenOverride ?: when {
@@ -352,15 +359,17 @@ private fun TaskSheet(taskId: Long, close: () -> Unit) {
     val askNotifications = rememberNotificationPermission()
 
     var task by remember { mutableStateOf<Task?>(null) }
-    var title by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
-    var priority by remember { mutableIntStateOf(Priority.NONE) }
-    var recurrence by remember { mutableStateOf(Recurrence.NONE) }
-    var dueMinutes by remember { mutableStateOf<Int?>(null) }
-    var reminder by remember { mutableStateOf<Int?>(null) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    var showDate by remember { mutableStateOf(false) }
-    var showTime by remember { mutableStateOf(false) }
+    // Edits are saveable and filled from the task only once, so recreation doesn't overwrite them.
+    var loaded by rememberSaveable { mutableStateOf(false) }
+    var title by rememberSaveable { mutableStateOf("") }
+    var notes by rememberSaveable { mutableStateOf("") }
+    var priority by rememberSaveable { mutableIntStateOf(Priority.NONE) }
+    var recurrence by rememberSaveable { mutableStateOf(Recurrence.NONE) }
+    var dueMinutes by rememberSaveable { mutableStateOf<Int?>(null) }
+    var reminder by rememberSaveable { mutableStateOf<Int?>(null) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var showDate by rememberSaveable { mutableStateOf(false) }
+    var showTime by rememberSaveable { mutableStateOf(false) }
     val media = remember { MediaRepository.get(context) }
     val player = rememberIdeaPlayer()
     val attachments by remember(taskId) { media.observeFor(OwnerType.TASK, taskId) }.collectAsState(initial = emptyList())
@@ -368,8 +377,12 @@ private fun TaskSheet(taskId: Long, close: () -> Unit) {
 
     LaunchedEffect(taskId) {
         val t = repo.get(taskId) ?: run { close(); return@LaunchedEffect }
-        task = t; title = t.title; notes = t.notes; priority = t.priority; recurrence = t.recurrence
-        dueMinutes = t.dueMinutes; reminder = t.reminderMinutes
+        task = t
+        if (!loaded) {
+            title = t.title; notes = t.notes; priority = t.priority; recurrence = t.recurrence
+            dueMinutes = t.dueMinutes; reminder = t.reminderMinutes
+            loaded = true
+        }
     }
     val t = task ?: return
 
@@ -379,7 +392,7 @@ private fun TaskSheet(taskId: Long, close: () -> Unit) {
     Sheet {
         Row(verticalAlignment = Alignment.Top) {
             Box(
-                Modifier.size(32.dp).clip(CircleShape).clickable { act { repo.toggleDone(t.id) } },
+                Modifier.size(32.dp).clip(CircleShape).taskCheckbox(t.title, priority, t.isDone) { act { repo.toggleDone(t.id) } },
                 contentAlignment = Alignment.Center,
             ) { PriorityRing(priority, done = t.isDone, size = 24.dp) }
             Spacer(Modifier.width(10.dp))

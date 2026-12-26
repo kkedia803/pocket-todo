@@ -55,6 +55,8 @@ android {
         compose = true
         buildConfig = true
     }
+    // Robolectric tests need the app's resources.
+    testOptions.unitTests.isIncludeAndroidResources = true
     testOptions.unitTests.all {
         // Keep the rendering environment consistent across developer machines and CI.
         it.systemProperty("user.language", "en")
@@ -79,6 +81,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
 
     // Storage
     implementation("androidx.room:room-runtime:2.6.1")
@@ -89,5 +92,10 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core:1.6.1")
+    testImplementation("androidx.work:work-testing:2.10.0")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("org.json:json:20240303") // android.jar's org.json is a stub in unit tests
 }

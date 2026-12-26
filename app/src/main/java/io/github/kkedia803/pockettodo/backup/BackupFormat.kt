@@ -83,10 +83,16 @@ object BackupFormat {
     // ------------------------------------------------------------------ zip
 
     /** Writes a backup. [files] maps a relative path ("media/images/x.jpg") to the file on disk. */
-    fun write(out: OutputStream, manifest: BackupManifest, data: BackupData, files: Map<String, File>) {
+    fun write(
+        out: OutputStream,
+        manifest: BackupManifest,
+        data: BackupData,
+        files: Map<String, File>,
+        checkActive: () -> Unit = {},
+    ) {
         require(manifest.format == FORMAT)
         if (files.size > MAX_FILES) throw BackupException("A backup can contain at most $MAX_FILES files")
-        val budget = ArchiveBudget()
+        val budget = ArchiveBudget(checkActive)
         val checksums = JSONObject()
         ZipOutputStream(out.buffered()).use { zip ->
             zip.setLevel(Deflater.BEST_SPEED) // photos and video are already compressed
@@ -128,14 +134,19 @@ object BackupFormat {
         readArchive(input, dest.canonicalFile)
 
     /** Reads back written contents without extracting any files. */
-    fun verify(input: InputStream): BackupManifest = readArchive(input, null).first
+    fun verify(input: InputStream, checkActive: () -> Unit = {}): BackupManifest =
+        readArchive(input, null, checkActive).first
 
-    private fun readArchive(input: InputStream, root: File?): Pair<BackupManifest, BackupData> {
+    private fun readArchive(
+        input: InputStream,
+        root: File?,
+        checkActive: () -> Unit = {},
+    ): Pair<BackupManifest, BackupData> {
         var manifest: BackupManifest? = null
         var data: BackupData? = null
         var checksums: String? = null
         var skippedEntries = false
-        val budget = ArchiveBudget()
+        val budget = ArchiveBudget(checkActive)
         val contents = mutableMapOf<String, EntryIntegrity>()
 
         ZipInputStream(input.buffered()).use { zip ->
@@ -198,7 +209,7 @@ object BackupFormat {
 
     private data class EntryIntegrity(val size: Long, val sha256: String)
 
-    private class ArchiveBudget {
+    private class ArchiveBudget(private val checkActive: () -> Unit = {}) {
         private var bytes = 0L
         private var entries = 0
         private val buffer = ByteArray(64 * 1024)
@@ -211,6 +222,7 @@ object BackupFormat {
             val digest = MessageDigest.getInstance("SHA-256")
             var size = 0L
             while (true) {
+                checkActive()
                 val read = input.read(buffer)
                 if (read < 0) break
                 size += read

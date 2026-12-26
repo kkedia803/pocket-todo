@@ -36,6 +36,7 @@ import io.github.kkedia803.pockettodo.ui.HistoryContent
 import io.github.kkedia803.pockettodo.ui.HistorySettings
 import io.github.kkedia803.pockettodo.ui.HomeActions
 import io.github.kkedia803.pockettodo.ui.theme.TodoTheme
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -124,7 +125,7 @@ class V7ScreenshotTest {
             TodoTheme {
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding().verticalScroll(rememberScrollState())) {
                     HistorySettings()
-                    BackupSettingsSection()
+                    BackupSettingsSection(manualBackups = flowOf(emptyList()))
                     AboutFooter()
                 }
             }

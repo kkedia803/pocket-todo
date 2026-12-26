@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import io.github.kkedia803.pockettodo.data.Attachment
+import io.github.kkedia803.pockettodo.data.MediaFiles
 import io.github.kkedia803.pockettodo.data.MediaKind
 import io.github.kkedia803.pockettodo.data.OwnerType
 import io.github.kkedia803.pockettodo.data.TodoDatabase
@@ -119,7 +120,7 @@ class MediaRepository private constructor(private val context: Context) {
 
     suspend fun delete(a: Attachment) {
         dao.delete(a)
-        withContext(Dispatchers.IO) { file(a).delete() }
+        withContext(Dispatchers.IO) { MediaFiles.delete(file(a)) }
     }
 
     suspend fun deleteFor(type: OwnerType, ownerId: Long) {
@@ -139,11 +140,11 @@ class MediaRepository private constructor(private val context: Context) {
         MediaKind.entries.forEach { kind ->
             dir(kind).listFiles()?.forEach { f ->
                 val rel = "$MEDIA_DIR/${kind.folder}/${f.name}"
-                if (rel !in known && now - f.lastModified() > 24 * 3600_000L) { if (f.delete()) removed++ }
+                if (rel !in known && now - f.lastModified() > 24 * 3600_000L) { if (MediaFiles.delete(f)) removed++ }
             }
         }
         File(context.filesDir, "ideas").listFiles()?.forEach { file ->
-            if (file.isFile && file.name !in recordings && now - file.lastModified() > 24 * 3600_000L && file.delete()) {
+            if (file.isFile && file.name !in recordings && now - file.lastModified() > 24 * 3600_000L && MediaFiles.delete(file)) {
                 removed++
             }
         }

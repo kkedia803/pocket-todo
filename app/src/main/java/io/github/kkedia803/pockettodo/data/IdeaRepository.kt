@@ -50,7 +50,7 @@ class IdeaRepository private constructor(private val context: Context) {
     suspend fun delete(idea: Idea) {
         MediaRepository.get(context).deleteFor(OwnerType.IDEA, idea.id)
         dao.delete(idea)
-        withContext(Dispatchers.IO) { audioFile(idea)?.delete() }
+        withContext(Dispatchers.IO) { audioFile(idea)?.let(MediaFiles::delete) }
     }
 
     companion object {
