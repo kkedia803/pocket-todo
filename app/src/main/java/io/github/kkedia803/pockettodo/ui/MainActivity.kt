@@ -626,6 +626,9 @@ private fun SettingsScreen(onBack: () -> Unit) {
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(batteryHelpUrl()))) }
         }
 
+        SectionHeader("Feedback")
+        SettingValue("Send feedback", "Opens a public GitHub issue in your browser. Needs a GitHub account", "") { sendFeedback(context) }
+
         AboutFooter()
     }
 

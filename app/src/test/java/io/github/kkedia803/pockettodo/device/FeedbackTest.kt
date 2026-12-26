@@ -1,0 +1,28 @@
+package io.github.kkedia803.pockettodo.device
+
+import android.content.Intent
+import io.github.kkedia803.pockettodo.BuildConfig
+import io.github.kkedia803.pockettodo.ui.sendFeedback
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class FeedbackTest {
+    @get:Rule val fresh = FreshApp()
+
+    @Test fun opensAPrefilledGitHubIssueInTheBrowser() {
+        sendFeedback(app)
+        val intent = shadowOf(app).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals("github.com", intent.data?.host)
+        assertEquals("/kkedia803/pocket-todo/issues/new", intent.data?.path)
+        assertTrue(intent.data?.getQueryParameter("body").orEmpty().contains(BuildConfig.VERSION_NAME))
+    }
+}
