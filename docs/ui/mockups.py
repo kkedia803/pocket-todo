@@ -101,8 +101,8 @@ def page(title, sub, columns):
     return f'<!doctype html><meta charset="utf-8"><style>{CSS}</style><h1>{title}</h1><div class="sub">{sub}</div><div class="row">{cols}</div>'
 
 
-current = (OUT / "../../app/src/test/snapshots/images").resolve()
-home_now = f'<img style="width:360px;border-radius:24px" src="file://{current}/io.github.kkedia803.pockettodo.screens_AppScreenshotTest_home.png">'
+current = "../../app/src/test/snapshots/images"  # relative, so the HTML works in any checkout
+home_now = f'<img style="width:360px;border-radius:24px" src="{current}/io.github.kkedia803.pockettodo.screens_AppScreenshotTest_home.png">'
 
 (OUT / "home.html").write_text(page("Home screen", "Concept only. Sample data.", [
     ("NOW", home_now, ["Three unlabeled icons; History appears twice.", "Carried-over tasks look like any other row."]),
