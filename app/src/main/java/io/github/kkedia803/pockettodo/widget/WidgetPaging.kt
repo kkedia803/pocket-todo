@@ -8,7 +8,7 @@ import java.time.LocalDate
 /** One line in the widget list. */
 sealed interface WItem {
     data class Section(val label: String) : WItem
-    data class Row(val task: Task, val divider: Boolean = false) : WItem
+    data class Row(val task: Task) : WItem
 }
 
 /**
@@ -17,16 +17,11 @@ sealed interface WItem {
  * allows one shared click template, which is what made taps slow before).
  */
 object WidgetPaging {
-    const val SECTION_DP = 32
-    const val ROW_DP = 56          // minimum row height (ring touch target)
-    private const val PAD_DP = 16  // body padding top + bottom
-    private const val LINE_DP = 22 // one line of 16sp title
-    private const val META_DP = 19 // 13sp meta line incl. margin
-    private const val CHIP_DP = 19 // due-soon / overdue line incl. margin
-    private const val DIVIDER_DP = 1
+    const val SECTION_DP = 26
+    const val ROW_DP = 52          // 48dp row (the circle's touch target) + 4dp gap
 
-    /** What a row shows besides its title. */
-    data class Extras(val meta: Boolean, val chip: Boolean)
+    /** Rows hold one title line and one detail line, so only large text makes them taller. */
+    fun rowDp(fontScale: Float): Int = maxOf(ROW_DP, kotlin.math.ceil(fontScale * 36).toInt() + 16)
 
     fun items(tasks: List<Task>, filter: TaskFilter, today: LocalDate, showDone: Boolean): List<WItem> = when (filter) {
         TaskFilter.TODAY -> TaskLists.openToday(tasks, today).map { WItem.Row(it) } +
@@ -41,42 +36,23 @@ object WidgetPaging {
         TaskFilter.SOMEDAY -> TaskLists.someday(tasks).map { WItem.Row(it) }
     }
 
-    /** Estimated height of a row in dp. Errs on the tall side so the last row is never clipped. */
-    fun heightOf(item: WItem, widthDp: Int, extras: (Task) -> Extras): Int = when (item) {
-        is WItem.Section -> SECTION_DP
-        is WItem.Row -> {
-            val charsPerLine = ((widthDp - 120) / 7.6).toInt().coerceAtLeast(12)
-            val lines = if (item.task.title.length > charsPerLine) 2 else 1
-            val e = extras(item.task)
-            val content = PAD_DP + lines * LINE_DP + (if (e.meta) META_DP else 0) + (if (e.chip) CHIP_DP else 0)
-            maxOf(ROW_DP, content) + DIVIDER_DP
-        }
-    }
-
-    /**
-     * Splits [items] into pages that fit [budgetDp]. A section header never ends a page on its own,
-     * and dividers are recomputed so the first row of a page / after a header has none.
-     */
-    fun paginate(items: List<WItem>, budgetDp: Int, widthDp: Int, extras: (Task) -> Extras): List<List<WItem>> {
+    /** Splits [items] into pages that fit [budgetDp]. A section header never ends a page on its own. */
+    fun paginate(items: List<WItem>, budgetDp: Int, rowDp: Int = ROW_DP): List<List<WItem>> {
         if (items.isEmpty()) return emptyList()
+        fun height(item: WItem) = if (item is WItem.Section) SECTION_DP else rowDp
         val pages = mutableListOf<MutableList<WItem>>()
         var current = mutableListOf<WItem>()
         var used = 0
         for ((i, item) in items.withIndex()) {
-            var h = heightOf(item, widthDp, extras)
             // Keep a header together with the row after it.
-            if (item is WItem.Section) items.getOrNull(i + 1)?.let { h += heightOf(it, widthDp, extras) }
-            if (current.isNotEmpty() && used + h > budgetDp) {
+            val needed = height(item) + if (item is WItem.Section) items.getOrNull(i + 1)?.let(::height) ?: 0 else 0
+            if (current.isNotEmpty() && used + needed > budgetDp) {
                 pages += current; current = mutableListOf(); used = 0
             }
             current += item
-            used += heightOf(item, widthDp, extras)
+            used += height(item)
         }
         if (current.isNotEmpty()) pages += current
-        return pages.map { page ->
-            page.mapIndexed { i, item ->
-                if (item is WItem.Row) item.copy(divider = i > 0 && page[i - 1] is WItem.Row) else item
-            }
-        }
+        return pages
     }
 }

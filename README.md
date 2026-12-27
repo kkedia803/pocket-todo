@@ -52,11 +52,11 @@ Some phone makers (Xiaomi, OnePlus, Samsung, Oppo, Vivo, Huawei and others) stop
 ### Home-screen widget
 - **Three sizes:** a full list (4×3 or larger), a compact 2×2, and a one-line 4×1 "next up". Resize it freely.
 - **Tabs:** Today, Upcoming (grouped by day) and Someday. Each widget remembers its own tab.
-- **Tap the ring** to finish a task. Finished tasks fold into **Completed · n**; tap a ticked ring to undo.
+- **Tap the ring** to finish a task. Tap **✓ n** to show what you finished, and a ticked circle to undo.
 - **»** moves a task to tomorrow. **+** opens quick add. **🎤** records a voice idea.
-- **Colour only where it means something:** a red ring is high priority and an amber ring is medium. Amber text means due soon, and red text means overdue or carried over.
-- Long lists split into pages (**‹ 1/2 ›**) instead of scrolling.
-- One calm teal accent, in light and dark.
+- **Colour only where it means something:** orange is high priority and yellow is carried over. Red text means overdue.
+- Long lists split into pages (**‹ ›**) instead of scrolling.
+- The widget is always dark, so it reads well on any wallpaper.
 
 ### Tasks
 - **Quick add understands plain text.** Type `Pay bill tomorrow 6pm !high` and it picks up the date, time and priority, then shows what it understood before you save.
@@ -69,6 +69,7 @@ Some phone makers (Xiaomi, OnePlus, Samsung, Oppo, Vivo, Huawei and others) stop
 - **Each task can have** a due time, a reminder, a priority, a repeat, notes and attachments.
 - **Carry-over:** anything unfinished moves to the next day. "Carried over 2 days" and "Deferred 3×" show what keeps slipping.
 - **This week at a glance:** tap a day in the date bar to see what's planned, or what you finished.
+- **Light, dark or system theme:** choose in Settings → Appearance.
 - **Two list styles:** rows filled with colour (orange for high priority, yellow for carried over), or a plain list.
 - **In the app:** swipe a task right to finish it, or left (or tap **»**) to move it to tomorrow.
 

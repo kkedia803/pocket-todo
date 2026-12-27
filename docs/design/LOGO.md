@@ -1,6 +1,6 @@
 # New logo: decision
 
-**Status:** decided on 27 December 2026. **Not built yet.** The app still ships the old icon.
+**Status:** decided on 27 December 2026 and built.
 
 ## Chosen: 10C, "Balancing"
 
@@ -21,12 +21,11 @@ On light backgrounds the sea stone becomes teal `#0F6B5C` and the mint stone bec
 | `logo-foreground.svg` | Adaptive icon foreground (108×108, the mark stays inside the safe area) |
 | `logo-mono.svg` | White version, for Android 13 themed icons and notifications |
 
-## To do when building
+## Where it is used
 
-- Adaptive launcher icon (foreground and ink background) and the themed, single-colour layer.
-- Notification icon. Check the four stones are still distinct at 24 dp.
-- Replace the tick badge on the welcome screen, home header and About section.
-- Change the launcher background colour, currently teal.
+- Adaptive launcher icon on an ink background, with a single-colour layer for themed icons.
+- Notification icon. The stones are slightly flattened there so the gaps stay visible at 24 dp.
+- Home header, welcome screen and About section in the app.
 
 ## Before publishing
 

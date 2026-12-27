@@ -1,6 +1,6 @@
 # Widget redesign: decision
 
-**Status:** decided on 27 December 2026. **Not built yet.** The app still ships the old widget.
+**Status:** decided on 27 December 2026 and built.
 
 ## Chosen: 4B, "Quiet rows, two lines"
 
@@ -19,17 +19,18 @@ For the large widget:
 - Today, Upcoming and Someday as pills at the bottom.
 - Five tasks visible.
 
-## To settle before building
+## How the open questions were settled
 
-- Light mode: does the widget stay dark, or get a light version?
-- The **Done** fold and the page arrows aren't in the picture. Where do they go when there are more than five tasks?
-- The small sizes (next up 4×1 and compact 2×2): only an early picture exists, not yet approved.
-- Simple list setting: does it change anything here? The rows are already quiet.
+- The widget stays dark in both system themes and whatever the app's theme setting is.
+- **✓ n** (show finished tasks) and the page arrows sit beside the tabs. On narrow widgets they get their own line.
+- The small sizes use the same dark rows, one line each in the 2×2.
+- The simple list setting has no effect on the widget.
+- **»** appears in Today only, where moving to tomorrow makes sense.
 
-## Limits to expect
+## Differences from the picture
 
-The picture uses the Figtree font. A home screen widget will most likely have to use the phone's own font, so
-where a long title is cut off will differ.
+A home screen widget uses the phone's own font, so long titles are cut at a different point. The tabs leave out the
+count, which the header already shows. Medium priority is named on the second line, as in the app.
 
 ## Options considered
 

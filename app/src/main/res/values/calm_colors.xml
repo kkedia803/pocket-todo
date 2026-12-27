@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The home screen widget is dark in both system themes (docs/design/WIDGET.md). -->
 <resources>
-    <color name="c_surface">#FFFFFF</color>
-    <color name="c_ink">#16201D</color>
-    <color name="c_dim">#52605B</color>
-    <color name="c_hair">#E3E9E7</color>
-    <color name="c_accent">#0F6B5C</color>
-    <color name="c_on_accent">#FFFFFF</color>
-    <color name="c_tonal">#E2F1ED</color>
-    <color name="c_on_tonal">#0B3B31</color>
-    <color name="c_ring_high">#C2410C</color>
-    <color name="c_ring_medium">#B7791F</color>
-    <color name="c_ring_none">#8A8794</color>
-    <color name="c_amber">#8A4B00</color>
-    <color name="c_red">#B3261E</color>
+    <color name="w_bg">#121917</color>
+    <color name="w_row">#1D2724</color>
+    <color name="w_btn">#26332F</color>
+    <color name="w_ink">#F2F7F5</color>
+    <color name="w_dim">#B9C7C3</color>
+    <color name="w_coral">#F08A5D</color>
+    <color name="w_on_coral">#2A1206</color>
+    <color name="w_sun">#F4C95D</color>
+    <color name="w_on_sun">#2E2200</color>
+    <color name="w_mint">#CDEBE3</color>
+    <color name="w_on_mint">#0B3B31</color>
+    <color name="w_sea">#7CC4B2</color>
+    <color name="w_red">#FFB4AB</color>
 </resources>

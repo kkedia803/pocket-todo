@@ -5,6 +5,6 @@
     android:layout_height="wrap_content"
     android:paddingStart="12dp"
     android:paddingTop="4dp"
-    android:textColor="@color/c_dim"
+    android:textColor="@color/w_dim"
     android:textSize="12sp"
     android:textStyle="bold" />

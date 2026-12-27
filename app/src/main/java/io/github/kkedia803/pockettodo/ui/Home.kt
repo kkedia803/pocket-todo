@@ -1,5 +1,8 @@
 package io.github.kkedia803.pockettodo.ui
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import io.github.kkedia803.pockettodo.R
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
@@ -296,9 +299,7 @@ private fun Brand() {
         Modifier.rotate(-4f).clip(CircleShape).background(Color.White).padding(start = 8.dp, end = 16.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(26.dp).clip(CircleShape).background(Look.Teal), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.Check, contentDescription = null, Modifier.size(17.dp), tint = Color.White)
-        }
+        Image(painterResource(R.drawable.logo_mark_light), contentDescription = null, Modifier.size(26.dp))
         Spacer(Modifier.width(8.dp))
         Text("Pocket Todo", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Look.Ink)
     }

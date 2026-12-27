@@ -3,14 +3,11 @@ package io.github.kkedia803.pockettodo.widget
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.graphics.Typeface
 import android.net.Uri
-import android.os.Build
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.format.DateFormat
 import android.text.style.StrikethroughSpan
-import android.text.style.StyleSpan
 import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.ColorRes
@@ -27,16 +24,13 @@ import io.github.kkedia803.pockettodo.ui.TaskEditorActivity
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 /**
  * Builds plain RemoteViews for one widget. Everything here is synchronous and cheap
  * (no bitmaps, no Compose, no WorkManager), so a tap → redraw takes a few milliseconds.
  *
- * Look: a solid surface in the system's colours (Material You on Android 12+), neutral text,
- * and colour only where it means something: red/amber ring = priority, amber text = due soon,
- * red text = overdue or carried over. All colours are resources, so dark mode and the wallpaper
- * theme apply without any redraw from us.
+ * Look (docs/design/WIDGET.md): dark in both system themes, one rounded row per task with two lines, and colour
+ * only where it means something: orange = high priority, yellow = carried over, mint = everything else.
  */
 object WidgetRenderer {
 
@@ -50,8 +44,6 @@ object WidgetRenderer {
         val now: Long,
         val use24h: Boolean = DateFormat.is24HourFormat(context),
     )
-
-    private val shortDate = DateTimeFormatter.ofPattern("EEE d MMM")
 
     fun render(
         context: Context,
@@ -82,19 +74,10 @@ object WidgetRenderer {
         val showDone = WidgetState.showDone(c, id)
         val rv = RemoteViews(c.packageName, R.layout.widget_full)
 
-        // Header
-        val open = TaskLists.openToday(ctx.tasks, ctx.today)
+        // Header: list name and how many are waiting in it
         val doneToday = TaskLists.doneToday(ctx.tasks, ctx.today)
         rv.setTextViewText(R.id.title, filter.title)
-        rv.setTextViewText(R.id.subtitle, when (filter) {
-            TaskFilter.TODAY -> ctx.today.format(shortDate) + " · " + when {
-                open.isNotEmpty() -> "${open.size} left"
-                doneToday.isNotEmpty() -> "all done"
-                else -> "nothing planned"
-            }
-            TaskFilter.UPCOMING -> "${TaskLists.upcoming(ctx.tasks, ctx.today).size} planned"
-            TaskFilter.SOMEDAY -> "${TaskLists.someday(ctx.tasks).size} parked"
-        })
+        rv.setTextViewText(R.id.subtitle, countLabel(ctx, filter))
         rv.click(R.id.add, addIntent(c, filter))
         rv.click(R.id.header_open, openApp(c))
 
@@ -103,12 +86,16 @@ object WidgetRenderer {
         tab(rv, ctx, R.id.tab_upcoming, "Upcoming", TaskFilter.UPCOMING, filter)
         tab(rv, ctx, R.id.tab_someday, "Someday", TaskFilter.SOMEDAY, filter)
 
-        // List, one page
+        // List, one page. Done and the page arrows sit beside the tabs, or on their own line when narrow.
+        val doneCount = if (filter == TaskFilter.TODAY) doneToday.size else 0
         val items = WidgetPaging.items(ctx.tasks, filter, ctx.today, showDone)
+        val rowDp = WidgetPaging.rowDp(c.resources.configuration.fontScale)
         val budget = size.heightDp.takeIf { it > 0 }?.minus(FULL_OVERHEAD_DP) ?: 260
-        val pages = WidgetPaging.paginate(items, budget.coerceAtLeast(WidgetPaging.ROW_DP), size.widthDp.takeIf { it > 0 } ?: 320) {
-            extras(ctx, it)
-        }
+        fun paginate(dp: Int) = WidgetPaging.paginate(items, dp.coerceAtLeast(rowDp), rowDp)
+        var pages = paginate(budget)
+        val narrow = size.widthDp in 1 until INLINE_EXTRAS_DP
+        val ownLine = narrow && (doneCount > 0 || pages.size > 1)
+        if (ownLine) pages = paginate(budget - EXTRAS_ROW_DP)
         val page = WidgetState.page(c, id).coerceIn(0, (pages.size - 1).coerceAtLeast(0))
 
         rv.removeAllViews(R.id.list)
@@ -120,96 +107,92 @@ object WidgetRenderer {
                     is WItem.Section -> RemoteViews(c.packageName, R.layout.widget_row_section).apply {
                         setTextViewText(R.id.section, item.label)
                     }
-                    is WItem.Row -> taskRow(ctx, item.task, item.divider, showDefer = filter == TaskFilter.TODAY)
+                    is WItem.Row -> taskRow(ctx, item.task, showDefer = filter == TaskFilter.TODAY)
                 })
             }
         }
 
-        // Footer: "Completed · n" and pager
-        val doneCount = if (filter == TaskFilter.TODAY) doneToday.size else 0
-        val showCompleted = doneCount > 0
-        val showPager = pages.size > 1
-        rv.setViewVisibility(R.id.footer, if (showCompleted || showPager) View.VISIBLE else View.GONE)
-        rv.setViewVisibility(R.id.completed, if (showCompleted) View.VISIBLE else View.INVISIBLE)
-        if (showCompleted) {
-            rv.setTextViewText(R.id.completed_text, "Completed · $doneCount")
-            rv.setImageViewResource(R.id.completed_icon, if (showDone) R.drawable.wg_chevron_up else R.drawable.wg_chevron_down)
-            rv.click(R.id.completed, broadcast(c, TodoWidgetReceiver.ACTION_TOGGLE_COMPLETED, id))
+        val showExtras = doneCount > 0 || pages.size > 1
+        rv.setViewVisibility(R.id.extras_row, if (ownLine) View.VISIBLE else View.GONE)
+        rv.setViewVisibility(R.id.extras, if (showExtras && !ownLine) View.VISIBLE else View.GONE)
+        // Tabs are centred until something shares their line.
+        rv.setViewVisibility(R.id.space_start, if (showExtras && !ownLine) View.GONE else View.VISIBLE)
+        val slot = if (ownLine) Extras(R.id.done_row, R.id.prev_row, R.id.next_row) else Extras(R.id.done, R.id.prev, R.id.next)
+        rv.setViewVisibility(slot.done, if (doneCount > 0) View.VISIBLE else View.GONE)
+        if (doneCount > 0) {
+            rv.setTextViewText(slot.done, "✓ $doneCount")
+            rv.setContentDescription(slot.done, if (showDone) "Hide $doneCount completed" else "Show $doneCount completed")
+            rv.setInt(slot.done, "setBackgroundResource", if (showDone) R.drawable.wg_tab_on else R.drawable.wg_tab_off)
+            textColor(rv, c, slot.done, if (showDone) R.color.w_bg else R.color.w_ink)
+            rv.click(slot.done, broadcast(c, TodoWidgetReceiver.ACTION_TOGGLE_COMPLETED, id))
         }
-        rv.setViewVisibility(R.id.pager, if (showPager) View.VISIBLE else View.GONE)
-        if (showPager) {
-            rv.setTextViewText(R.id.page, "${page + 1} / ${pages.size}")
-            rv.setInt(R.id.prev, "setImageAlpha", if (page > 0) 255 else 90)
-            rv.setInt(R.id.next, "setImageAlpha", if (page < pages.size - 1) 255 else 90)
-            rv.click(R.id.prev, broadcast(c, TodoWidgetReceiver.ACTION_PAGE, id, arg = -1))
-            rv.click(R.id.next, broadcast(c, TodoWidgetReceiver.ACTION_PAGE, id, arg = 1))
+        val paged = if (pages.size > 1) View.VISIBLE else View.GONE
+        rv.setViewVisibility(slot.prev, paged)
+        rv.setViewVisibility(slot.next, paged)
+        if (pages.size > 1) {
+            rv.setInt(slot.prev, "setImageAlpha", if (page > 0) 255 else 90)
+            rv.setInt(slot.next, "setImageAlpha", if (page < pages.size - 1) 255 else 90)
+            rv.click(slot.prev, broadcast(c, TodoWidgetReceiver.ACTION_PAGE, id, arg = -1))
+            rv.click(slot.next, broadcast(c, TodoWidgetReceiver.ACTION_PAGE, id, arg = 1))
         }
         return rv
     }
 
-    /** Selected tab: bold, ink, accent underline. Others: plain dim text. */
-    private fun tab(rv: RemoteViews, ctx: Ctx, viewId: Int, label: String, f: TaskFilter, selected: TaskFilter) {
-        val sel = f == selected
-        rv.setTextViewText(viewId, if (sel) bold(label) else label)
-        rv.setInt(viewId, "setBackgroundResource", if (sel) R.drawable.wg_tab_selected else 0)
-        textColor(rv, ctx.context, viewId, if (sel) R.color.c_ink else R.color.c_dim)
-        rv.click(viewId, broadcast(ctx.context, TodoWidgetReceiver.ACTION_SET_FILTER, ctx.widgetId, arg = f.ordinal))
+    private class Extras(val done: Int, val prev: Int, val next: Int)
+
+    private fun countLabel(ctx: Ctx, filter: TaskFilter): String {
+        val count = TaskLists.forFilter(filter, ctx.tasks, ctx.today).count { !it.isDone }
+        return if (count > 0) "$count" else ""
     }
 
-    /** Mirrors taskRow(): whether the row shows a due line and/or a meta line (for paging). */
-    private fun extras(ctx: Ctx, t: Task): WidgetPaging.Extras {
-        val chip = dueLine(ctx, t) != null
-        val meta = TaskLists.meta(t, ctx.today, skipTime = chip).isNotEmpty()
-        return WidgetPaging.Extras(meta = meta, chip = chip)
+    /** Selected tab: a light pill. */
+    private fun tab(rv: RemoteViews, ctx: Ctx, viewId: Int, label: String, f: TaskFilter, selected: TaskFilter) {
+        val sel = f == selected
+        rv.setTextViewText(viewId, label)
+        rv.setInt(viewId, "setBackgroundResource", if (sel) R.drawable.wg_tab_on else R.drawable.wg_tab_off)
+        textColor(rv, ctx.context, viewId, if (sel) R.color.w_bg else R.color.w_dim)
+        rv.click(viewId, broadcast(ctx.context, TodoWidgetReceiver.ACTION_SET_FILTER, ctx.widgetId, arg = f.ordinal))
     }
 
     private fun dueLine(ctx: Ctx, t: Task): Pair<String, Boolean>? = TaskLists.dueLine(t, ctx.now, ctx.use24h)
 
-    private fun taskRow(ctx: Ctx, task: Task, divider: Boolean, showDefer: Boolean): RemoteViews {
+    private fun taskRow(ctx: Ctx, task: Task, showDefer: Boolean): RemoteViews {
         val c = ctx.context
         val rv = RemoteViews(c.packageName, R.layout.widget_row_task)
         val done = task.isDone
-        rv.setViewVisibility(R.id.divider, if (divider) View.VISIBLE else View.GONE)
 
         rv.setImageViewResource(R.id.ring, ringRes(task))
         rv.setContentDescription(R.id.ring_hit, if (done) "Mark ${task.title} not done" else "Complete ${task.title}")
         rv.click(R.id.ring_hit, broadcast(c, TodoWidgetReceiver.ACTION_TOGGLE, ctx.widgetId, task.id, arg = if (done) 0 else 1))
 
-        rv.setTextViewText(R.id.title, when {
-            done -> SpannableString(task.title).apply { setSpan(StrikethroughSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
-            task.priority == Priority.HIGH -> bold(task.title)
-            else -> task.title
-        })
-        textColor(rv, c, R.id.title, if (done) R.color.c_dim else R.color.c_ink)
+        rv.setTextViewText(R.id.title, if (done) {
+            SpannableString(task.title).apply { setSpan(StrikethroughSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+        } else task.title)
+        textColor(rv, c, R.id.title, if (done) R.color.w_dim else R.color.w_ink)
         rv.click(R.id.body, editIntent(c, task.id))
 
         val due = dueLine(ctx, task)
-        if (due != null) {
-            val (text, overdue) = due
-            rv.setViewVisibility(R.id.chip, View.VISIBLE)
-            rv.setTextViewText(R.id.chip, text)
-            rv.setTextViewCompoundDrawablesRelative(R.id.chip, if (overdue) R.drawable.wg_clock_overdue else R.drawable.wg_clock_due, 0, 0, 0)
-            textColor(rv, c, R.id.chip, if (overdue) R.color.c_red else R.color.c_amber)
-        } else {
-            rv.setViewVisibility(R.id.chip, View.GONE)
-        }
-        val meta = TaskLists.meta(task, ctx.today, skipTime = due != null, use24h = ctx.use24h)
-        if (meta.isNotEmpty()) {
-            rv.setViewVisibility(R.id.meta, View.VISIBLE)
-            rv.setTextViewText(R.id.meta, meta)
-            val late = !done && task.rolloverCount > 0
-            textColor(rv, c, R.id.meta, if (late) R.color.c_red else R.color.c_dim)
-            if (late) rv.setTextViewText(R.id.meta, bold(meta))
-        } else {
-            rv.setViewVisibility(R.id.meta, View.GONE)
-        }
+        val detail = listOfNotNull(
+            due?.first,
+            TaskLists.meta(task, ctx.today, skipTime = due != null, use24h = ctx.use24h).ifEmpty { null },
+            when (task.priority) { Priority.HIGH -> "High"; Priority.MEDIUM -> "Medium"; else -> null }.takeIf { !done },
+        ).joinToString(" · ")
+        rv.setViewVisibility(R.id.meta, if (detail.isEmpty()) View.GONE else View.VISIBLE)
+        rv.setTextViewText(R.id.meta, detail)
+        textColor(rv, c, R.id.meta, when {
+            done -> R.color.w_dim
+            due?.second == true -> R.color.w_red
+            task.priority == Priority.HIGH -> R.color.w_coral
+            task.rolloverCount > 0 -> R.color.w_sun
+            else -> R.color.w_dim
+        })
 
         if (showDefer && task.status == TaskStatus.ACTIVE) {
             rv.setViewVisibility(R.id.defer, View.VISIBLE)
             rv.setContentDescription(R.id.defer, "Move ${task.title} to tomorrow")
             rv.click(R.id.defer, broadcast(c, TodoWidgetReceiver.ACTION_DEFER, ctx.widgetId, task.id))
         } else {
-            rv.setViewVisibility(R.id.defer, View.INVISIBLE)
+            rv.setViewVisibility(R.id.defer, View.GONE)
         }
         return rv
     }
@@ -232,14 +215,9 @@ object WidgetRenderer {
         val filter = WidgetState.filter(c, ctx.widgetId)
         val rv = RemoteViews(c.packageName, R.layout.widget_compact)
         val list = TaskLists.forFilter(filter, ctx.tasks, ctx.today).filter { !it.isDone }
-        val open = TaskLists.openToday(ctx.tasks, ctx.today)
 
         rv.setTextViewText(R.id.c_title, filter.title)
-        rv.setTextViewText(R.id.c_sub, when {
-            filter != TaskFilter.TODAY -> "${list.size} tasks"
-            open.isNotEmpty() -> "${open.size} left"
-            else -> "All done"
-        })
+        rv.setTextViewText(R.id.c_sub, countLabel(ctx, filter))
         rv.click(R.id.title_box, broadcast(c, TodoWidgetReceiver.ACTION_CYCLE, ctx.widgetId))
         rv.click(R.id.add, addIntent(c, filter))
 
@@ -258,7 +236,7 @@ object WidgetRenderer {
                     setImageViewResource(R.id.ring, ringRes(t))
                     setContentDescription(R.id.ring_hit, "Complete ${t.title}")
                     click(R.id.ring_hit, broadcast(c, TodoWidgetReceiver.ACTION_TOGGLE, ctx.widgetId, t.id, arg = 1))
-                    setTextViewText(R.id.title, if (t.priority == Priority.HIGH) bold(t.title) else t.title)
+                    setTextViewText(R.id.title, t.title)
                     click(R.id.title, editIntent(c, t.id))
                 })
             }
@@ -293,7 +271,7 @@ object WidgetRenderer {
             rv.click(R.id.ring_hit, broadcast(c, TodoWidgetReceiver.ACTION_TOGGLE, ctx.widgetId, next.id, arg = 1))
             val due = dueLine(ctx, next)
             rv.setTextViewText(R.id.label, if (due != null) due.first.let { if (due.second) it else "Due $it" } else "Next up · ${open.size} left")
-            textColor(rv, c, R.id.label, when { due == null -> R.color.c_dim; due.second -> R.color.c_red; else -> R.color.c_amber })
+            textColor(rv, c, R.id.label, when { due == null -> R.color.w_dim; due.second -> R.color.w_red; else -> R.color.w_coral })
             rv.setTextViewText(R.id.title, next.title)
             rv.click(R.id.body, editIntent(c, next.id))
         }
@@ -302,24 +280,22 @@ object WidgetRenderer {
 
     // ============================================================== helpers
 
-    /** Header 48 + tabs 40 + hairline 1 + footer 44 + paddings 18, in dp, subtracted from the widget height for the list. */
-    private const val FULL_OVERHEAD_DP = 151
+    /** Padding 20 + header 44 + gap 8 + tabs 40, in dp, subtracted from the widget height for the list. */
+    private const val FULL_OVERHEAD_DP = 112
+    private const val EXTRAS_ROW_DP = 32
+    /** Below this width the tabs leave no room for Done and the page arrows beside them. */
+    private const val INLINE_EXTRAS_DP = 345
 
-    /** Ring colour/thickness = priority (high red, medium amber, otherwise neutral); a filled tick when done. */
+    /** The circle's colour says what the row's colour says in the app. */
     private fun ringRes(t: Task): Int = when {
         t.isDone -> R.drawable.wg_ring_done
         t.priority == Priority.HIGH -> R.drawable.wg_ring_high
-        t.priority == Priority.MEDIUM -> R.drawable.wg_ring_medium
+        t.rolloverCount > 0 -> R.drawable.wg_ring_carried
         else -> R.drawable.wg_ring_none
     }
 
-    private fun bold(s: String): CharSequence =
-        SpannableString(s).apply { setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
-
-    /** Colour from a resource; on Android 12+ the launcher resolves it, so day/night switches instantly. */
     private fun textColor(rv: RemoteViews, c: Context, viewId: Int, @ColorRes res: Int) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) rv.setColorStateList(viewId, "setTextColor", res)
-        else rv.setTextColor(viewId, ContextCompat.getColor(c, res))
+        rv.setTextColor(viewId, ContextCompat.getColor(c, res))
     }
 
     private fun broadcast(c: Context, action: String, widgetId: Int, taskId: Long = -1L, arg: Int = 0): PendingIntent? {

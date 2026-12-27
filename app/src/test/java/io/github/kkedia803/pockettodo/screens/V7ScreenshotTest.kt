@@ -31,6 +31,7 @@ import io.github.kkedia803.pockettodo.share.SaveAs
 import io.github.kkedia803.pockettodo.share.ShareSheet
 import io.github.kkedia803.pockettodo.share.ShareUiState
 import io.github.kkedia803.pockettodo.ui.AboutFooter
+import io.github.kkedia803.pockettodo.ui.Appearance
 import io.github.kkedia803.pockettodo.ui.BackupSettingsSection
 import io.github.kkedia803.pockettodo.ui.CalmHome
 import io.github.kkedia803.pockettodo.ui.HistoryActions
@@ -132,5 +133,9 @@ class V7ScreenshotTest {
 
     @Test fun historySettings() = paparazzi.snapshot {
         TodoTheme { Page("History and data", onBack = {}) { HistorySettings(knownUsage = 0); AboutFooter() } }
+    }
+
+    @Test fun appearance() = paparazzi.snapshot {
+        TodoTheme { Page("Appearance", onBack = {}) { Appearance(simple = false, onSimple = {}) } }
     }
 }

@@ -4,6 +4,7 @@ import java.time.DayOfWeek
 import android.net.Uri
 import io.github.kkedia803.pockettodo.backup.BackupFormat
 import io.github.kkedia803.pockettodo.backup.BackupManager
+import io.github.kkedia803.pockettodo.data.AppSettings
 import io.github.kkedia803.pockettodo.data.OwnerType
 import io.github.kkedia803.pockettodo.data.Recurrence
 import io.github.kkedia803.pockettodo.data.TaskRepository
@@ -87,6 +88,19 @@ class DataTest {
         assertEquals(manifest, BackupFormat.verify(bytes.toByteArray().inputStream()))
         assertEquals(2, repo.getAll().size)
         assertFalse("removed once the backup had read it", media.file(attachment).exists())
+    }
+
+    @Test fun theThemeChoiceTravelsWithABackup() = runBlocking {
+        val uri = Uri.parse("content://test/theme.zip")
+        destination(uri) {}
+        AppSettings.setTheme(app, AppSettings.Theme.DARK)
+        repo.add("Something to back up", LocalDate.now())
+        withContext(Dispatchers.IO) { BackupManager.get(app).backupTo(uri) }
+
+        AppSettings.setTheme(app, AppSettings.Theme.LIGHT)
+        BackupManager.get(app).restore(uri)
+
+        assertEquals(AppSettings.Theme.DARK, AppSettings.theme(app))
     }
 
     @Test fun aCustomRepeatIsStored() = runBlocking {

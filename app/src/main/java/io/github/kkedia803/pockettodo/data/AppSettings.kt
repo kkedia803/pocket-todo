@@ -26,6 +26,18 @@ object AppSettings {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("simple_list", simple).apply()
     }
 
+    /** Light, dark, or whatever the phone is set to (the default). */
+    enum class Theme(val key: String, val label: String) { SYSTEM("system", "System"), LIGHT("light", "Light"), DARK("dark", "Dark") }
+
+    fun theme(context: Context): Theme {
+        val key = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("theme", null)
+        return Theme.entries.firstOrNull { it.key == key } ?: Theme.SYSTEM
+    }
+
+    fun setTheme(context: Context, theme: Theme) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("theme", theme.key).apply()
+    }
+
     fun setKeepCompletedDays(context: Context, days: Int?) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("keep_completed_days", days ?: -1).apply()
     }

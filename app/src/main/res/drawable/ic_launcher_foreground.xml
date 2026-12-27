@@ -1,11 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Pocket Todo mark: an open ring (a task) with the check leaving through its gap (done, off your mind).
-     Strokes only, so the same drawing works as the themed (monochrome) icon on Android 13+. -->
+<!-- Pocket Todo mark: four balancing stones (docs/design/LOGO.md). The mark stays inside the safe area. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="7" android:strokeLineCap="round"
-        android:pathData="M59.18,34.68 A20,20 0 1,0 73.32,48.82" />
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M41,53 L48,60 L73,35" />
+    <group android:rotation="0" android:pivotX="54" android:pivotY="75">
+        <path android:fillColor="#FF7CC4B2" android:pathData="M28 75.64 C28 69.3 36.84 67 52.96 67 C69.08 67 80 70.04 80 75 C80 80.95 71.68 83 54 83 C36.32 83 28 80.95 28 75.64Z" />
+    </group>
+    <group android:rotation="-4" android:pivotX="51.5" android:pivotY="58.6">
+        <path android:fillColor="#FFF08A5D" android:pathData="M31 59.14 C31 53.75 39.61 51.8 52.32 51.8 C65.03 51.8 72 54.38 72 58.6 C72 63.66 65.44 65.4 51.5 65.4 C37.56 65.4 31 63.66 31 59.14Z" />
+    </group>
+    <group android:rotation="5" android:pivotX="56.5" android:pivotY="44">
+        <path android:fillColor="#FFF4C95D" android:pathData="M41.5 44.49 C41.5 39.65 46.6 37.9 55.9 37.9 C65.2 37.9 71.5 40.22 71.5 44 C71.5 48.54 66.7 50.1 56.5 50.1 C46.3 50.1 41.5 48.54 41.5 44.49Z" />
+    </group>
+    <group android:rotation="-7" android:pivotX="53.5" android:pivotY="31">
+        <path android:fillColor="#FFCDEBE3" android:pathData="M44 31.43 C44 27.15 47.99 25.6 53.88 25.6 C59.77 25.6 63 27.65 63 31 C63 35.02 59.96 36.4 53.5 36.4 C47.04 36.4 44 35.02 44 31.43Z" />
+    </group>
 </vector>

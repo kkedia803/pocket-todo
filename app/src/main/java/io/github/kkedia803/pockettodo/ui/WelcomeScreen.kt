@@ -1,5 +1,8 @@
 package io.github.kkedia803.pockettodo.ui
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import io.github.kkedia803.pockettodo.R
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -164,9 +167,7 @@ private fun Pills(modifier: Modifier) {
                 Modifier.offset(112.dp, 30.dp).rotate(8f).clip(CircleShape).background(Color.White).padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(30.dp).clip(CircleShape).background(Color(0xFF0F6B5C)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                }
+                Image(painterResource(R.drawable.logo_mark_light), contentDescription = null, Modifier.size(30.dp))
                 Spacer(Modifier.width(10.dp))
                 Text("Pocket Todo", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
             }

@@ -1,5 +1,7 @@
 package io.github.kkedia803.pockettodo.share
 
+import android.content.Context
+import io.github.kkedia803.pockettodo.ui.theme.ThemeChoice
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
@@ -88,6 +90,8 @@ class ShareActivity : ComponentActivity() {
     private val ui = ShareUiState()
     private val media by lazy { MediaRepository.get(this) }
     private var saved = false
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(ThemeChoice.wrap(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
