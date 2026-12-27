@@ -61,13 +61,14 @@ import java.util.Locale
 
 /** Settings → History and data: how long completed tasks are kept, and the space files take. */
 @Composable
-internal fun HistorySettings() {
+internal fun HistorySettings(knownUsage: Long? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var keep by remember { mutableStateOf(AppSettings.keepCompletedDays(context)) }
     var confirm by rememberSaveable { mutableStateOf<Int?>(null) }
-    var usage by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(Unit) { usage = MediaRepository.get(context).usage().total }
+    // Screenshot tests pass the size, so the picture doesn't depend on when it finishes loading.
+    var usage by remember { mutableStateOf(knownUsage) }
+    LaunchedEffect(Unit) { if (knownUsage == null) usage = MediaRepository.get(context).usage().total }
 
     GroupCard {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp)) {

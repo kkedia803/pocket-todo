@@ -131,6 +131,6 @@ class V7ScreenshotTest {
     }
 
     @Test fun historySettings() = paparazzi.snapshot {
-        TodoTheme { Page("History and data", onBack = {}) { HistorySettings(); AboutFooter() } }
+        TodoTheme { Page("History and data", onBack = {}) { HistorySettings(knownUsage = 0); AboutFooter() } }
     }
 }
