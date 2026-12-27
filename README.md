@@ -1,23 +1,51 @@
-# Pocket Todo: offline to-do app and home-screen widget for Android
+# Pocket Todo
 
-A to-do list that lives on your home screen. You can add, finish and move tasks from the widget without
-opening the app. Unfinished tasks carry over to the next day on their own. There's also a place
-for ideas (typed or spoken), photos and files on any task, a history calendar of what you've done,
-and backups you control.
+**An offline to-do list that lives on your Android home screen.** Add, finish and move tasks from the widget
+without opening the app. No account, no ads, no internet permission. Free and open source.
 
-Pocket Todo works offline and keeps its database and media in app storage. Android can back up tasks and settings,
-and you can export a backup to a location you choose. There's no account, no ads and no internet permission.
-
-Requires Android 8.0 or newer.
+**[Download the latest APK](https://github.com/kkedia803/pocket-todo/releases)** · Android 8.0 or newer · **Beta**
 
 <p>
-  <img src="app/src/test/snapshots/images/io.github.kkedia803.pockettodo.screens_WidgetScreenshotTest_light_light.png" width="200" alt="Widget">
-  <img src="app/src/test/snapshots/images/io.github.kkedia803.pockettodo.screens_AppScreenshotTest_home.png" width="200" alt="App home">
+  <img src="app/src/test/snapshots/images/io.github.kkedia803.pockettodo.screens_WidgetScreenshotTest_light_light.png" width="200" alt="Home-screen widget in three sizes">
+  <img src="app/src/test/snapshots/images/io.github.kkedia803.pockettodo.screens_AppScreenshotTest_home.png" width="200" alt="Today's tasks">
   <img src="app/src/test/snapshots/images/io.github.kkedia803.pockettodo.screens_V7ScreenshotTest_history.png" width="200" alt="History calendar">
   <img src="app/src/test/snapshots/images/io.github.kkedia803.pockettodo.screens_V7ScreenshotTest_ideasWithMedia.png" width="200" alt="Ideas with attachments">
 </p>
 
----
+## Why Pocket Todo
+
+- **The widget does the daily work.** Tick off, postpone and add tasks right from the home screen.
+- **Nothing gets lost overnight.** Unfinished tasks carry over to the next day on their own.
+- **Type the way you talk.** `Pay bill tomorrow 6pm !high` becomes a task with a date, time and priority.
+- **Private by design.** The app can't go online, so your tasks aren't sent to us or anyone else by the app.
+- **Your data stays yours.** Back up everything to a `.zip` in a place you choose.
+
+It's a young app. Please [keep backups](#backup-and-restore) and [tell me what breaks](#feedback).
+There's no iPhone version and no sync between devices.
+
+## Install
+
+1. On your phone, open [Releases](https://github.com/kkedia803/pocket-todo/releases) and pick the newest one.
+2. Under **Assets**, download the `pocket-todo-v….apk` file and open it.
+3. If Android asks, allow **Install unknown apps** for your browser or file manager. If Play Protect warns you,
+   tap **More details → Install anyway**.
+4. Add the widget: long-press the home screen → **Widgets** → **Pocket Todo**. Or use
+   **Settings → Add widget to home screen** in the app.
+
+**Updating:** install the newer APK over the old one. Your tasks stay.
+
+**Coming from the older Todo Widget app?** Make a backup there (Backup → Back up now), install Pocket Todo,
+use **Settings → Restore from backup**, check your tasks, then uninstall the old app.
+
+### If reminders arrive late
+
+Some phone makers (Xiaomi, OnePlus, Samsung, Oppo, Vivo, Huawei and others) stop background apps to save battery.
+
+1. Allow notifications.
+2. In Android's settings, open **Apps → Pocket Todo → Battery** and allow background activity (the wording
+   varies: *Unrestricted*, *Don't optimise*, *Auto-launch*). **Settings → Battery and background** in the app
+   opens this page, and **Reminders arriving late?** shows the steps for your phone
+   (from [dontkillmyapp.com](https://dontkillmyapp.com)).
 
 ## Features
 
@@ -27,7 +55,7 @@ Requires Android 8.0 or newer.
 - **Tap the ring** to finish a task. Finished tasks fold into **Completed · n**; tap a ticked ring to undo.
 - **»** moves a task to tomorrow. **+** opens quick add. **🎤** records a voice idea.
 - **Colour only where it means something:** a red ring is high priority and an amber ring is medium. Amber text means due soon, and red text means overdue or carried over.
-- Long lists split into pages (**‹ 1/2 ›**) instead of scrolling, so every tap responds instantly.
+- Long lists split into pages (**‹ 1/2 ›**) instead of scrolling.
 - One calm teal accent, in light and dark.
 
 ### Tasks
@@ -40,11 +68,11 @@ Requires Android 8.0 or newer.
 - **Forgot to tick something off?** Open the task and tap **I did this yesterday**.
 - **Each task can have** a due time, a reminder, a priority, a repeat, notes and attachments.
 - **Carry-over:** anything unfinished moves to the next day. "Carried over 2 days" and "Deferred 3×" show what keeps slipping.
-- **In the app:** swipe a task right to finish it, or left to move it to tomorrow.
+- **In the app:** swipe a task right to finish it, or left (or tap **»**) to move it to tomorrow. The bar at the top shows how much of today is done.
 
 ### Ideas
 A separate tab for thoughts that aren't tasks yet.
-- Type an idea, or tap **Record** to speak one. Voice ideas play back in the list with a waveform.
+- Type an idea, or tap the mic button to speak one. Voice ideas play back in the list with a waveform.
 - The widget mic opens a small recorder over your home screen and starts recording at once.
 - Ideas are only shown in the app, not on the widget.
 
@@ -84,64 +112,70 @@ Open it from Settings → Backup.
 
 Turn each one on or off and change its time in Settings → Notifications. A reminder missed while the phone was off still arrives after it starts up, as long as it's less than 6 hours old.
 
----
+## Privacy and permissions
 
-## Install
+Tasks, ideas, attachments, recordings and settings are kept in the app's private storage. There are no ads,
+analytics, accounts or online service. Two things can move a copy off your phone, both under your control:
 
-### Use the APK
-1. Open [GitHub Releases](https://github.com/kkedia803/pocket-todo/releases) on your phone and choose a release or prerelease.
-2. Under **Assets**, download the `pocket-todo-v…apk` file and open it. Allow **Install unknown apps** for your browser or file manager if Android asks.
-3. To update, install the newer APK from the same Releases page over your current GitHub release.
+- **Android's own backup** can include the database and settings, depending on your device settings. A direct
+  phone-to-phone transfer can also include media.
+- **Your ZIP backups** go to the folder or provider you choose. They contain readable data and media, so keep
+  them somewhere you trust.
 
-If you use the older **Todo Widget** app, make a ZIP from its Backup settings, install Pocket Todo, and restore the ZIP there.
-
-### Build it yourself
-You need JDK 17+ and Android SDK Platform 35 (set `sdk.dir` in `local.properties`, or open the project in Android Studio).
-
-```bash
-./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-See the [release guide](docs/RELEASE.md) for signing and publishing.
-
-### Add the widget
-Long-press the home screen → **Widgets** → **Pocket Todo**, then drag it onto the screen. You can also tap the widget icon at the top of the app.
-
-### Reminders on phones that close background apps (recommended)
-Some phone makers (OnePlus, Xiaomi, Samsung, Oppo, Vivo, Huawei and others) stop background apps to save battery. The
-widget always shows the right day anyway, but for reminders to arrive on time:
-1. Allow notifications when the app asks.
-2. **Settings → Apps → Pocket Todo → Battery → Allow background activity** (the wording varies: *Unrestricted*,
-   *Don't optimise*, *Auto-launch*). Settings → Battery and background in the app opens this page, and
-   **Reminders arriving late?** opens the steps for your phone's maker (from [dontkillmyapp.com](https://dontkillmyapp.com)).
-
----
-
-## Permissions
+Opening or sharing an attachment with another app gives that app access to that item.
 
 | Permission | Why |
 |---|---|
-| Notifications | Reminders, morning plan and evening check-in |
-| Alarms (exact) | Reminders at the exact minute, and the midnight carry-over |
-| Microphone | Voice ideas and audio attachments (asked only when you record) |
-| Run at startup | Re-plan reminders after the phone restarts |
+| Notifications (asked) | Reminders, morning plan and evening check-in |
+| Microphone (asked, optional) | Voice ideas and audio attachments |
+| Exact alarms | Reminders at the right minute, and the midnight carry-over |
+| Run at startup | Restore reminders after a restart |
+| Foreground service (data sync) | Finish a large backup, with a notification while it runs |
 
-A foreground-service (data sync) permission lets a large backup finish, with a notification while it runs.
+No internet, storage, camera or location permission. Android's WorkManager library adds some standard
+background-work permissions, such as wake lock and network state.
 
-There's no internet, storage, camera or location permission. WorkManager supplies wake-lock, network-state, and foreground-service permissions for background work.
+## Feedback
 
-## Privacy
+- In the app: **Settings → Email feedback** or **Report on GitHub**.
+- [Open an issue](https://github.com/kkedia803/pocket-todo/issues) for bugs and ideas.
+- Or email [kkdev011@gmail.com](mailto:kkdev011@gmail.com).
 
-Tasks, ideas, attachments, audio recordings and settings are stored in Pocket Todo's private app storage. The app has no ads, analytics, accounts, or its own online service. Android's system backup can include the database and settings according to your device settings. Direct Android device transfer can also include media.
-
-Manual and automatic ZIP backups go to the folder or document provider you select. A ZIP contains readable task data and media, so keep it somewhere you trust. Opening or sharing media with another app gives that app access to the item you choose.
+For a bug, say your phone model, Android version and what you did just before it happened.
 
 ---
 
 ## For developers
 
-**Stack:** Kotlin, Jetpack Compose (Material 3), Room, WorkManager (only for the daily backup). The widget uses plain `RemoteViews` for speed, not Glance.
+**Stack:** Kotlin, Jetpack Compose (Material 3), Room and WorkManager (backups). The widget uses plain
+`RemoteViews` rather than Glance, for speed.
+
+### Build and run
+
+You need JDK 17 or newer and Android SDK Platform 35. Open the project in Android Studio, or set `sdk.dir` in
+`local.properties` and run:
+
+```bash
+git clone https://github.com/kkedia803/pocket-todo.git
+cd pocket-todo
+./gradlew assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+A debug build is signed with a different key from the released APK, so Android won't install one over the
+other. Back up and uninstall first.
+
+### Tests
+
+```bash
+./gradlew verifyPaparazziDebug lintDebug    # what to run before a pull request
+./gradlew recordPaparazziDebug              # re-render screenshots after an intended visual change
+```
+
+Unit tests, Robolectric tests and Paparazzi screenshot tests all run without a phone or emulator. The
+screenshots in this README come from them.
+
+### Project layout
 
 ```
 app/src/main/java/io/github/kkedia803/pockettodo/
@@ -153,21 +187,22 @@ app/src/main/java/io/github/kkedia803/pockettodo/
 ├── media/       Attachment storage, import, thumbnails, viewer and picker UI
 ├── share/       "Save to Pocket Todo" share target
 ├── backup/      Backup format (zip + JSON), backup/restore, daily backup job
-└── ui/          Main screen, History, Settings, task sheets, theme
+└── ui/          Welcome, main screen, History, Settings, task sheets, theme
 ```
 
-```bash
-./gradlew verifyPaparazziDebug    # unit tests and screenshot comparison
-./gradlew recordPaparazziDebug    # re-render screenshots into app/src/test/snapshots/images/
-./gradlew lintDebug
-```
+### Contributing
 
-The screenshots in this README are rendered by those tests (Paparazzi) without a device.
+Issues and pull requests are welcome. For anything large, open an issue first. Please:
 
-**Docs:**
-- [docs/APPROACH.md](docs/APPROACH.md): research, behaviour rules, architecture, the reasoning behind each version, and the roadmap
-- [docs/V7_PLAN.md](docs/V7_PLAN.md): the plan for attachments, sharing, history and backup, with the case against each choice
-- [docs/APP_BLUEPRINT.md](docs/APP_BLUEPRINT.md): a brief for building a similar offline app and widget
+- keep the app offline, with no accounts, ads or tracking;
+- add a test for a behaviour change, and include updated screenshots for a visual one;
+- add a Room migration for any database schema change. Never use a destructive migration.
+
+### Docs
+
+- [Release guide](docs/RELEASE.md): signing and publishing
+- [Approach](docs/APPROACH.md): behaviour rules, architecture and reasoning
+- [Reliability fixes](docs/RELIABILITY_FIXES.md): known limits and what still needs checking on real phones
 
 ---
 
