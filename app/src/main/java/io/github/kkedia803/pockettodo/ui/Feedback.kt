@@ -10,8 +10,7 @@ import io.github.kkedia803.pockettodo.BuildConfig
 
 private const val NEW_ISSUE = "https://github.com/kkedia803/pocket-todo/issues/new"
 
-// TODO: placeholder. Replace with the real feedback address before any release (see docs/RELEASE.md).
-internal const val FEEDBACK_EMAIL = "pockettodo-feedback@example.com"
+internal const val FEEDBACK_EMAIL = "kkdev011@gmail.com"
 
 /**
  * Opens a new GitHub issue in the browser, so the app itself needs no internet permission.
