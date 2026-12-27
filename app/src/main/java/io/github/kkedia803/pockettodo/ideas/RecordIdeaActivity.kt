@@ -1,5 +1,7 @@
 package io.github.kkedia803.pockettodo.ideas
 
+import android.content.Context
+import io.github.kkedia803.pockettodo.ui.theme.ThemeChoice
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -103,6 +105,8 @@ class RecordIdeaActivity : ComponentActivity() {
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startRecording() else ui.phase = RecPhase.DENIED
     }
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(ThemeChoice.wrap(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()

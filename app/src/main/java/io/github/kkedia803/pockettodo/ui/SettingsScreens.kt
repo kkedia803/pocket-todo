@@ -1,5 +1,9 @@
 package io.github.kkedia803.pockettodo.ui
 
+import android.app.Activity
+import androidx.compose.foundation.layout.heightIn
+import io.github.kkedia803.pockettodo.ui.theme.ThemeChoice
+import androidx.compose.foundation.Image
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -134,7 +138,7 @@ private fun Overview(simple: Boolean, onSimple: (Boolean) -> Unit, open: (Settin
     val backupError = remember { BackupSettings.lastError(context) }
 
     StylePicker(simple, onSimple)
-    NavRow(AppIcons.Tune, "Appearance", "List style, home screen widget") { open(SettingsPage.APPEARANCE) }
+    NavRow(AppIcons.Tune, "Appearance", "Theme, list style, home screen widget") { open(SettingsPage.APPEARANCE) }
     NavRow(
         Icons.Filled.Notifications, "Reminders",
         when {
@@ -229,6 +233,36 @@ internal fun WarningCard(title: String, body: String, action: String, onClick: (
     }
 }
 
+/** Light, dark or follow the phone. The screen is rebuilt to apply it. */
+@Composable
+private fun ThemePicker() {
+    val context = LocalContext.current
+    val chosen = AppSettings.theme(context)
+    GroupCard {
+        Text("Theme", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, top = 14.dp))
+        Row(Modifier.padding(12.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppSettings.Theme.entries.forEach { theme ->
+                val selected = theme == chosen
+                Box(
+                    Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape)
+                        .background(if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .selectable(selected = selected, role = Role.RadioButton) {
+                            if (!selected) {
+                                AppSettings.setTheme(context, theme)
+                                ThemeChoice.tellSystem(context)
+                                (context as? Activity)?.recreate()
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(theme.label, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        color = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+    }
+}
+
 /** Two small pictures of the list, to choose between. */
 @Composable
 private fun StylePicker(simple: Boolean, onSimple: (Boolean) -> Unit) {
@@ -272,8 +306,9 @@ private fun StylePicker(simple: Boolean, onSimple: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun Appearance(simple: Boolean, onSimple: (Boolean) -> Unit) {
+internal fun Appearance(simple: Boolean, onSimple: (Boolean) -> Unit) {
     val context = LocalContext.current
+    ThemePicker()
     StylePicker(simple, onSimple)
     GroupCard {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -409,8 +444,8 @@ private fun TimeDialog(which: String, initial: Int, use24h: Boolean, onDismiss: 
 @Composable
 internal fun AboutFooter() {
     Column(Modifier.fillMaxWidth().padding(top = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(56.dp).background(Look.Teal, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, tint = Color.White, modifier = Modifier.size(84.dp))
+        Box(Modifier.size(56.dp).background(Look.Ink, CircleShape), contentAlignment = Alignment.Center) {
+            Image(painterResource(R.drawable.logo_mark), contentDescription = null, Modifier.size(36.dp))
         }
         Spacer(Modifier.height(10.dp))
         Text("Pocket Todo", fontWeight = FontWeight.Bold, fontSize = 15.sp)

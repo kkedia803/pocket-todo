@@ -28,7 +28,12 @@ private fun sampleTasks(d: Long = today) = listOf(
 )
 
 /** Renders the real RemoteViews on top of a busy sample wallpaper, without a device. */
-private fun Paparazzi.widgets(name: String, wall: IntArray, tasks: List<Task>) {
+private fun Paparazzi.widgets(
+    name: String,
+    wall: IntArray,
+    tasks: List<Task>,
+    sizes: List<Pair<Int, Int>> = listOf(358 to 380, 358 to 72, 170 to 170),
+) {
     val ctx = context
     val dp = ctx.resources.displayMetrics.density
     val column = LinearLayout(ctx).apply {
@@ -41,9 +46,7 @@ private fun Paparazzi.widgets(name: String, wall: IntArray, tasks: List<Task>) {
         holder.addView(WidgetRenderer.render(ctx, 1, tasks, WidgetRenderer.Size(w, h), screenshotClock).apply(ctx, holder))
         column.addView(holder, LinearLayout.LayoutParams((w * dp).toInt(), (h * dp).toInt()).apply { bottomMargin = (14 * dp).toInt() })
     }
-    add(358, 380)
-    add(358, 72)
-    add(170, 170)
+    sizes.forEach { (w, h) -> add(w, h) }
     snapshot(column, name)
 }
 
@@ -51,6 +54,9 @@ class WidgetScreenshotTest {
     @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5, maxPercentDifference = 1.0)
 
     @Test fun light() = paparazzi.widgets("light", intArrayOf(0xFFFF9A62.toInt(), 0xFF4F7BFF.toInt(), 0xFFC04FD8.toInt()), sampleTasks())
+
+    /** Narrow: Done and the page arrows move above the tabs. */
+    @Test fun narrow() = paparazzi.widgets("narrow", intArrayOf(0xFF2E5A4A.toInt(), 0xFF1F3F6B.toInt()), sampleTasks(), listOf(290 to 300))
 }
 
 class WidgetDarkScreenshotTest {

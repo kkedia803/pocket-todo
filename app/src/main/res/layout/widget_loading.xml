@@ -9,5 +9,5 @@
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:text="@string/loading"
-        android:textColor="@color/c_dim" />
+        android:textColor="@color/w_dim" />
 </FrameLayout>

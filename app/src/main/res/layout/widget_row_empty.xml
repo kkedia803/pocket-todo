@@ -11,7 +11,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:fontFamily="sans-serif-medium"
-        android:textColor="@color/c_ink"
+        android:textColor="@color/w_ink"
         android:textSize="16sp" />
 
     <TextView
@@ -20,6 +20,6 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:gravity="center"
-        android:textColor="@color/c_dim"
+        android:textColor="@color/w_dim"
         android:textSize="13sp" />
 </LinearLayout>

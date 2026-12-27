@@ -1,5 +1,6 @@
 package io.github.kkedia803.pockettodo.backup
 
+import io.github.kkedia803.pockettodo.data.AppSettings
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -225,7 +226,8 @@ class BackupManager private constructor(private val context: Context) {
         val badDefault = notifications["default_reminder"]?.let { it !is Int || it !in -1..1439 } == true
         val badRetention = app["keep_completed_days"]?.let { it !is Int || (it != -1 && it <= 0) } == true
         val badStyle = app["simple_list"]?.let { it !is Boolean } == true
-        if (badToggle || badTime || badDefault || badRetention || badStyle) throw BackupException("The backup contains invalid settings")
+        val badTheme = app["theme"]?.let { value -> AppSettings.Theme.entries.none { it.key == value } } == true
+        if (badToggle || badTime || badDefault || badRetention || badStyle || badTheme) throw BackupException("The backup contains invalid settings")
     }
 
     suspend fun clearRestoreStaging() = withContext(Dispatchers.IO) {

@@ -6,6 +6,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import io.github.kkedia803.pockettodo.ui.Welcome
 import org.junit.Before
 import android.app.Activity
+import io.github.kkedia803.pockettodo.share.ShareActivity
+import io.github.kkedia803.pockettodo.ideas.RecordIdeaActivity
+import android.content.res.Configuration
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.semantics.Role
@@ -200,4 +203,36 @@ class ScreenTest {
             compose.onNodeWithText("Today only").assertDoesNotExist()
         }
     }
+
+    @Test fun theThemeChoiceAppliesAtOnceAndIsRemembered() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.onNodeWithContentDescription("Settings").performClick()
+            compose.onNodeWithText("Appearance").performClick()
+            compose.onNodeWithText("System").assertIsSelected()
+            compose.onNodeWithText("Dark").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Dark").assertIsSelected()
+            scenario.onActivity { assertEquals(Configuration.UI_MODE_NIGHT_YES, night(it)) }
+            compose.onNodeWithText("Light").performClick()
+            compose.waitForIdle()
+            scenario.onActivity { assertEquals(Configuration.UI_MODE_NIGHT_NO, night(it)) }
+        }
+        assertEquals(AppSettings.Theme.LIGHT, AppSettings.theme(app))
+    }
+
+    @Test fun theSheetsFollowTheThemeChoice() {
+        AppSettings.setTheme(app, AppSettings.Theme.DARK)
+        ActivityScenario.launch<TaskEditorActivity>(Intent(app, TaskEditorActivity::class.java)).use { scenario ->
+            scenario.onActivity { assertEquals(Configuration.UI_MODE_NIGHT_YES, night(it)) }
+        }
+        ActivityScenario.launch<RecordIdeaActivity>(Intent(app, RecordIdeaActivity::class.java)).use { scenario ->
+            scenario.onActivity { assertEquals(Configuration.UI_MODE_NIGHT_YES, night(it)) }
+        }
+        val share = Intent(app, ShareActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Note")
+        ActivityScenario.launch<ShareActivity>(share).use { scenario ->
+            scenario.onActivity { assertEquals(Configuration.UI_MODE_NIGHT_YES, night(it)) }
+        }
+    }
+
+    private fun night(activity: Activity) = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
 }

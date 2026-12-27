@@ -4,21 +4,19 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/wg_bg"
-    android:baselineAligned="false"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="6dp"
-    android:paddingEnd="12dp">
+    android:paddingStart="8dp"
+    android:paddingEnd="10dp">
 
     <FrameLayout
         android:id="@+id/ring_hit"
-        android:layout_width="46dp"
+        android:layout_width="48dp"
         android:layout_height="56dp">
-
         <ImageView
             android:id="@+id/ring"
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:layout_gravity="center"
             android:importantForAccessibility="no" />
     </FrameLayout>
@@ -28,41 +26,41 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:orientation="vertical">
-
-        <TextView
-            android:id="@+id/label"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:textColor="@color/c_dim"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+        android:orientation="vertical"
+        android:paddingStart="4dp">
 
         <TextView
             android:id="@+id/title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="1dp"
             android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
             android:maxLines="1"
-            android:textColor="@color/c_ink"
-            android:textSize="16sp" />
+            android:textColor="@color/w_ink"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/w_dim"
+            android:textSize="12sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <FrameLayout
         android:id="@+id/record"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
-        android:layout_marginStart="8dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="6dp"
         android:layout_marginEnd="8dp"
-        android:background="@drawable/wg_btn_tonal"
+        android:background="@drawable/wg_btn"
         android:contentDescription="@string/record_idea">
-
         <ImageView
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
             android:layout_gravity="center"
             android:importantForAccessibility="no"
             android:src="@drawable/wg_mic" />
@@ -70,14 +68,13 @@
 
     <FrameLayout
         android:id="@+id/add"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
         android:background="@drawable/wg_btn_accent"
         android:contentDescription="@string/add_task">
-
         <ImageView
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
             android:layout_gravity="center"
             android:importantForAccessibility="no"
             android:src="@drawable/wg_add_icon" />

@@ -1,5 +1,6 @@
 package io.github.kkedia803.pockettodo.ui
 
+import io.github.kkedia803.pockettodo.ui.theme.ThemeChoice
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -41,11 +42,14 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(ThemeChoice.wrap(newBase))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         DayChangeScheduler.schedule(this)
         Notifier.createChannels(this)
+        ThemeChoice.tellSystem(this) // also catches a choice brought in by restoring a backup
         // Remove media copies left behind if the app was killed while a sheet was open (older than a day).
         lifecycleScope.launch {
             BackupManager.get(this@MainActivity).clearRestoreStaging()

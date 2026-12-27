@@ -1,5 +1,7 @@
 package io.github.kkedia803.pockettodo.ui
 
+import android.content.Context
+import io.github.kkedia803.pockettodo.ui.theme.ThemeChoice
 import androidx.compose.material3.LocalTextStyle
 import io.github.kkedia803.pockettodo.ui.theme.Look
 import io.github.kkedia803.pockettodo.ui.theme.AppIcons
@@ -138,6 +140,8 @@ import java.time.ZoneOffset
  *  - with EXTRA_TASK_ID: task actions + details
  */
 class TaskEditorActivity : ComponentActivity() {
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(ThemeChoice.wrap(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
