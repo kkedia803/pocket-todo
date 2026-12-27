@@ -9,6 +9,7 @@ import io.github.kkedia803.pockettodo.data.Task
 import io.github.kkedia803.pockettodo.data.TaskStatus
 import io.github.kkedia803.pockettodo.ui.HomeActions
 import io.github.kkedia803.pockettodo.ui.CalmHome
+import io.github.kkedia803.pockettodo.ui.WelcomeScreen
 import io.github.kkedia803.pockettodo.ui.theme.TodoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -30,6 +31,12 @@ class AppScreenshotTest {
     @Test fun home() = paparazzi.snapshot {
         TodoTheme { CalmHome(sample, notificationsOff = false, actions = HomeActions(), clock = screenshotClock) }
     }
+}
+
+class WelcomeScreenshotTest {
+    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5, maxPercentDifference = 1.0)
+
+    @Test fun welcome() = paparazzi.snapshot { TodoTheme { WithRegistry { WelcomeScreen(onDone = {}) } } }
 }
 
 class AppDarkScreenshotTest {

@@ -28,7 +28,7 @@ Requires Android 8.0 or newer.
 - **»** moves a task to tomorrow. **+** opens quick add. **🎤** records a voice idea.
 - **Colour only where it means something:** a red ring is high priority and an amber ring is medium. Amber text means due soon, and red text means overdue or carried over.
 - Long lists split into pages (**‹ 1/2 ›**) instead of scrolling, so every tap responds instantly.
-- Uses your phone's theme colours (Material You) and follows dark mode.
+- One calm teal accent, in light and dark.
 
 ### Tasks
 - **Quick add understands plain text.** Type `Pay bill tomorrow 6pm !high` and it picks up the date, time and priority, then shows what it understood before you save.
@@ -60,14 +60,14 @@ Share a photo, video, PDF, link or text from any app and pick **Save to Pocket T
 - Edit the text before saving. You can share several files at once.
 
 ### History
-Open it with 🕘 at the top of the app.
+Open the **Calendar** tab.
 - **A GitHub-style calendar:** each day is shaded by how many tasks you finished. Tap a day to see only that day.
 - **Stats:** total completed, current streak, best streak and your busiest day. Switch between the past year and each calendar year.
 - **A list of everything you've finished, by day.** Tap a ring to reopen a task.
-- Completed tasks are kept forever. You can change that in ⚙ → History.
+- Completed tasks are kept forever. You can change that in Settings → History.
 
 ### Backup and restore
-Open it from ⚙ → Backup.
+Open it from Settings → Backup.
 - **Back up now:** saves one verified `.zip` with tasks, history, ideas, attachments, voice notes and settings. Save it to a phone folder or to a document provider such as Google Drive, if installed.
 - **Automatic daily backup:** saves into a folder you choose and keeps the last 7.
 - **Restore:** shows what's in the backup and asks before replacing anything. Your current data is saved first, so **Undo last restore** can bring it back.
@@ -82,7 +82,7 @@ Open it from ⚙ → Backup.
 | Morning plan (8:00) | "7 tasks today · 2 carried over" | Plan my day |
 | Evening check-in (20:00) | "3 tasks still open" | Review · Move all to tomorrow |
 
-Turn each one on or off and change its time in ⚙ → Notifications. A reminder missed while the phone was off still arrives after it starts up, as long as it's less than 6 hours old.
+Turn each one on or off and change its time in Settings → Notifications. A reminder missed while the phone was off still arrives after it starts up, as long as it's less than 6 hours old.
 
 ---
 
@@ -113,7 +113,7 @@ Some phone makers (OnePlus, Xiaomi, Samsung, Oppo, Vivo, Huawei and others) stop
 widget always shows the right day anyway, but for reminders to arrive on time:
 1. Allow notifications when the app asks.
 2. **Settings → Apps → Pocket Todo → Battery → Allow background activity** (the wording varies: *Unrestricted*,
-   *Don't optimise*, *Auto-launch*). ⚙ → Battery and background in the app opens this page, and
+   *Don't optimise*, *Auto-launch*). Settings → Battery and background in the app opens this page, and
    **Reminders arriving late?** opens the steps for your phone's maker (from [dontkillmyapp.com](https://dontkillmyapp.com)).
 
 ---

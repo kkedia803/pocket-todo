@@ -1,5 +1,8 @@
 package io.github.kkedia803.pockettodo.ui
 
+import io.github.kkedia803.pockettodo.ui.theme.AppIcons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.ui.text.style.TextOverflow
 import java.util.Locale
 import java.time.DayOfWeek
 import io.github.kkedia803.pockettodo.data.RepeatUnit
@@ -286,7 +289,7 @@ private fun QuickAddSheet(defaultSomeday: Boolean, close: () -> Unit) {
         }
 
         SectionLabel("When")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             When.entries.forEach { w ->
                 val label = if (w == When.PICK && effWhen == When.PICK && effDate != null) TaskLists.dateLabel(effDate, today) else w.label
                 ChoiceChip(label, selected = effWhen == w) {
@@ -303,14 +306,17 @@ private fun QuickAddSheet(defaultSomeday: Boolean, close: () -> Unit) {
                     value = effTime?.let { TaskLists.timeLabel(it, use24h) } ?: "Add time",
                     onClick = { showTime = true },
                     onClear = if (effTime != null) ({ timeCleared = true; timeOverride = null }) else null,
-                    glyph = "◷",
+                    icon = AppIcons.Clock,
                 )
                 ReminderTile(enabled = effTime != null, value = reminder, onChange = { reminder = it })
             }
         }
 
-        SectionLabel("Priority")
-        PrioritySegments(effPriority) { priorityOverride = it }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (effDate != null) RepeatTile(effRecurrence) { recurrenceOverride = it }
+            PriorityTile(effPriority) { priorityOverride = it }
+        }
 
         SectionLabel("Notes")
         NotesField(notes) { notes = it }
@@ -325,13 +331,10 @@ private fun QuickAddSheet(defaultSomeday: Boolean, close: () -> Unit) {
         )
 
         Spacer(Modifier.height(14.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (effDate != null) RepeatButton(effRecurrence) { recurrenceOverride = it }
-        }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PillButton("Add another", primary = false, enabled = text.isNotBlank(), modifier = Modifier.weight(1f)) { save(keepOpen = true) }
-            PillButton("Add", primary = true, enabled = text.isNotBlank(), modifier = Modifier.weight(1f)) { save(keepOpen = false) }
+            PillButton("Add task", primary = true, enabled = text.isNotBlank(), modifier = Modifier.weight(1f)) { save(keepOpen = false) }
         }
     }
 
@@ -371,7 +374,6 @@ private fun TaskSheet(taskId: Long, close: () -> Unit) {
     var dueMinutes by rememberSaveable { mutableStateOf<Int?>(null) }
     var reminder by rememberSaveable { mutableStateOf<Int?>(null) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
-    var customRepeat by rememberSaveable { mutableStateOf(false) }
     var showDate by rememberSaveable { mutableStateOf(false) }
     var showTime by rememberSaveable { mutableStateOf(false) }
     val media = remember { MediaRepository.get(context) }
@@ -396,7 +398,7 @@ private fun TaskSheet(taskId: Long, close: () -> Unit) {
     Sheet {
         Row(verticalAlignment = Alignment.Top) {
             Box(
-                Modifier.size(32.dp).clip(CircleShape).taskCheckbox(t.title, priority, t.isDone) { act { repo.toggleDone(t.id) } },
+                Modifier.size(48.dp).clip(CircleShape).taskCheckbox(t.title, priority, t.isDone) { act { repo.toggleDone(t.id) } },
                 contentAlignment = Alignment.Center,
             ) { PriorityRing(priority, done = t.isDone, size = 24.dp) }
             Spacer(Modifier.width(10.dp))
@@ -426,67 +428,38 @@ private fun TaskSheet(taskId: Long, close: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ActionTile(if (t.isDone) "Reopen" else "Done", Icons.Filled.Check, primary = true) { act { repo.toggleDone(t.id) } }
-            if (!t.isDone) {
-                ActionTile("Tomorrow", Icons.Filled.KeyboardArrowRight) { act { repo.deferTo(t.id, today.plusDays(1)) } }
-                ActionTile("Pick date", Icons.Filled.DateRange) { showDate = true }
-                if (t.status == TaskStatus.INACTIVE) ActionTile("Activate", Icons.Filled.PlayArrow) { act { repo.activate(t.id) } }
-                else ActionTile("Someday", Icons.Filled.Star) { act { repo.makeInactive(t.id) } }
+        if (!t.isDone) {
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MoveButton("»  Tomorrow") { act { repo.deferTo(t.id, today.plusDays(1)) } }
+                MoveButton("Pick date") { showDate = true }
+                if (t.status == TaskStatus.INACTIVE) MoveButton("Activate") { act { repo.activate(t.id) } }
+                else MoveButton("Someday") { act { repo.makeInactive(t.id) } }
+            }
+            // Not offered for a task planned for later.
+            if (t.localDate?.isAfter(today) != true) {
+                Spacer(Modifier.height(8.dp))
+                Row { MoveButton("✓  I did this yesterday") { act { repo.markDoneYesterday(t.id) } } }
             }
         }
 
-        // Not offered for a task planned for later.
-        if (!t.isDone && t.localDate?.isAfter(today) != true) {
-            TextButton(onClick = { act { repo.markDoneYesterday(t.id) } }) {
-                Text("I did this yesterday", fontWeight = FontWeight.SemiBold)
-            }
-        }
-
+        val timed = t.status != TaskStatus.INACTIVE
         Spacer(Modifier.height(14.dp))
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(1.dp, Calm.border(), RoundedCornerShape(16.dp))
-        ) {
-            val timed = t.status != TaskStatus.INACTIVE
-            DetailRow("◷", "Due time", dueMinutes?.let { TaskLists.timeLabel(it, use24h) } ?: "Add time", enabled = timed,
-                trailingClear = if (dueMinutes != null) ({ dueMinutes = null; reminder = null }) else null) { showTime = true }
-            RowDivider()
-            var reminderMenu by remember { mutableStateOf(false) }
-            Box {
-                DetailRow("🔔", "Reminder", if (dueMinutes == null) "Needs a time" else Reminders.label(reminder),
-                    enabled = dueMinutes != null) { reminderMenu = true }
-                DropdownMenu(expanded = reminderMenu, onDismissRequest = { reminderMenu = false }) {
-                    Reminders.options.forEach { o ->
-                        DropdownMenuItem(text = { Text(Reminders.label(o)) }, onClick = { reminder = o; reminderMenu = false })
-                    }
-                }
-            }
-            RowDivider()
-            var priorityMenu by remember { mutableStateOf(false) }
-            Box {
-                DetailRow("⚑", "Priority", Priority.labels[priority], valueColor = priorityColor(priority).takeIf { priority > 0 }) { priorityMenu = true }
-                DropdownMenu(expanded = priorityMenu, onDismissRequest = { priorityMenu = false }) {
-                    Priority.labels.forEachIndexed { i, l ->
-                        DropdownMenuItem(
-                            text = { Text(l) },
-                            leadingIcon = { PriorityRing(i, done = false, size = 16.dp) },
-                            onClick = { priority = i; priorityMenu = false },
-                        )
-                    }
-                }
-            }
-            RowDivider()
-            var repeatMenu by remember { mutableStateOf(false) }
-            Box {
-                DetailRow("⟳", "Repeat", recurrence.label, enabled = timed) { repeatMenu = true }
-                DropdownMenu(expanded = repeatMenu, onDismissRequest = { repeatMenu = false }) {
-                    Recurrence.presets.forEach { r ->
-                        DropdownMenuItem(text = { Text(r.label) }, onClick = { recurrence = r; repeatMenu = false })
-                    }
-                    DropdownMenuItem(text = { Text("Custom…") }, onClick = { repeatMenu = false; customRepeat = true })
-                }
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Tile(
+                label = "Due time",
+                value = dueMinutes?.let { TaskLists.timeLabel(it, use24h) } ?: "Add time",
+                onClick = { showTime = true },
+                onClear = if (dueMinutes != null) ({ dueMinutes = null; reminder = null }) else null,
+                enabled = timed,
+                icon = AppIcons.Clock,
+            )
+            ReminderTile(enabled = dueMinutes != null, value = reminder, onChange = { reminder = it })
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (timed) RepeatTile(recurrence) { recurrence = it }
+            PriorityTile(priority) { priority = it }
         }
 
         SectionLabel("Notes")
@@ -513,9 +486,6 @@ private fun TaskSheet(taskId: Long, close: () -> Unit) {
         }
     }
 
-    if (customRepeat) {
-        CustomRepeatDialog(recurrence, onDismiss = { customRepeat = false }) { recurrence = it; customRepeat = false }
-    }
     if (showDate) {
         DatePickDialog(today, onDismiss = { showDate = false }) { d -> act { repo.deferTo(t.id, d) } }
     }
@@ -612,28 +582,24 @@ private fun Tag(text: String, color: Color? = null) {
 
 @Composable
 private fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = Modifier
-            .height(40.dp)
-            .clip(shape)
-            .then(
-                if (selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer)
-                else Modifier.border(1.dp, Calm.border(), shape)
-            )
+            .height(44.dp)
+            .clip(CircleShape)
+            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (selected) {
-            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimary)
             Spacer(Modifier.width(6.dp))
         }
         Text(
             label,
             fontSize = 14.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
         )
     }
 }
@@ -654,7 +620,7 @@ private fun RowScope.Tile(
             .weight(1f)
             .height(60.dp)
             .clip(shape)
-            .border(1.dp, Calm.border(), shape)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(start = 14.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -671,6 +637,7 @@ private fun RowScope.Tile(
                 fontWeight = FontWeight.SemiBold,
                 color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         if (onClear != null) {
@@ -703,92 +670,42 @@ private fun RowScope.ReminderTile(enabled: Boolean, value: Int?, onChange: (Int?
 }
 
 @Composable
-private fun RowScope.ActionTile(label: String, icon: ImageVector, primary: Boolean = false, onClick: () -> Unit) {
-    val bg = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer
-    val fg = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer
-    Column(
-        modifier = Modifier.weight(1f).height(76.dp).clip(RoundedCornerShape(16.dp)).background(bg).clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.height(6.dp))
-        Text(label, color = fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
+private fun RowScope.MoveButton(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.weight(1f).height(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
 
 @Composable
-private fun DetailRow(
-    glyph: String,
-    label: String,
-    value: String,
-    enabled: Boolean = true,
-    valueColor: Color? = null,
-    trailingClear: (() -> Unit)? = null,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().height(52.dp).clickable(enabled = enabled, onClick = onClick).padding(start = 16.dp, end = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(glyph, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(24.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(label, fontSize = 15.sp, modifier = Modifier.weight(1f),
-            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline)
-        Text(value, fontSize = 14.sp, fontWeight = if (valueColor != null) FontWeight.SemiBold else FontWeight.Normal,
-            color = valueColor ?: MaterialTheme.colorScheme.onSurfaceVariant)
-        if (trailingClear != null) {
-            Box(Modifier.size(36.dp).clip(CircleShape).clickable(onClick = trailingClear), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Close, contentDescription = "Clear $label", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        } else Spacer(Modifier.width(8.dp))
-    }
-}
-
-@Composable
-private fun RowDivider() = HorizontalDivider(Modifier.padding(start = 50.dp), color = Calm.divider())
-
-@Composable
-private fun PrioritySegments(selected: Int, onSelect: (Int) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Priority.labels.forEachIndexed { i, label ->
-            val sel = i == selected
-            Row(
-                Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(10.dp))
-                    .then(if (sel) Modifier.background(Calm.selected()) else Modifier)
-                    .clickable { onSelect(i) },
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (i > 0) { PriorityRing(i, done = false, size = 12.dp); Spacer(Modifier.width(6.dp)) }
-                Text(
-                    label,
-                    fontSize = 13.sp,
-                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
-                    color = if (sel && i > 0) priorityColor(i) else if (sel) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RepeatButton(value: Recurrence, onChange: (Recurrence) -> Unit) {
+private fun RowScope.RepeatTile(value: Recurrence, onChange: (Recurrence) -> Unit) {
     var open by remember { mutableStateOf(false) }
     var custom by rememberSaveable { mutableStateOf(false) }
     if (custom) CustomRepeatDialog(value, onDismiss = { custom = false }) { onChange(it); custom = false }
-    Box {
-        TextButton(onClick = { open = true }) {
-            Text("⟳  " + value.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    Box(Modifier.weight(1f)) {
+        Row { Tile(label = "Repeat", value = value.label, onClick = { open = true }, icon = Icons.Filled.Refresh) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Recurrence.presets.forEach { r ->
                 DropdownMenuItem(text = { Text(r.label) }, onClick = { onChange(r); open = false })
             }
             DropdownMenuItem(text = { Text("Custom…") }, onClick = { open = false; custom = true })
+        }
+    }
+}
+
+@Composable
+private fun RowScope.PriorityTile(value: Int, onChange: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.weight(1f)) {
+        Row { Tile(label = "Priority", value = Priority.labels[value], onClick = { open = true }, glyph = "⚑") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Priority.labels.forEachIndexed { i, label ->
+                DropdownMenuItem(
+                    text = { Text(label) },
+                    leadingIcon = { PriorityRing(i, done = false, size = 16.dp) },
+                    onClick = { onChange(i); open = false },
+                )
+            }
         }
     }
 }
