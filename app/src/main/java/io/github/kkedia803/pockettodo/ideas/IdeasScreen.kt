@@ -1,5 +1,11 @@
 package io.github.kkedia803.pockettodo.ideas
 
+import androidx.compose.material3.LocalTextStyle
+import io.github.kkedia803.pockettodo.ui.theme.Look
+import io.github.kkedia803.pockettodo.ui.GroupLabel
+import io.github.kkedia803.pockettodo.ui.GroupCard
+import io.github.kkedia803.pockettodo.ui.Headline
+import io.github.kkedia803.pockettodo.ui.HeaderCard
 import android.media.MediaPlayer
 import android.text.format.DateFormat
 import androidx.compose.animation.animateContentSize
@@ -98,8 +104,13 @@ fun IdeasContent(
     val player = rememberIdeaPlayer()
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     val editing = ideas.firstOrNull { it.id == editingId }
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Composer(player, actions)
+    Column(Modifier.fillMaxWidth()) {
+        HeaderCard {
+            Text("Ideas", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Look.Mist, modifier = Modifier.padding(start = 4.dp, top = 12.dp))
+            Headline("Get it out\nof your head.", Modifier.padding(start = 4.dp, top = 8.dp, bottom = 16.dp))
+            Composer(player, actions)
+        }
+        Spacer(Modifier.height(6.dp))
         if (ideas.isEmpty()) {
             Column(Modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(AppIcons.Lightbulb, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
@@ -113,14 +124,12 @@ fun IdeasContent(
             }
         } else {
             IdeaLists.byDay(ideas, today, zone).forEach { (label, dayIdeas) ->
-                Column {
-                    Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
-                        color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 6.dp))
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(Calm.divider()))
-                    Column(Modifier.fillMaxWidth().animateContentSize()) {
+                GroupLabel(label.lowercase().replaceFirstChar { it.uppercase() })
+                GroupCard(Modifier.animateContentSize()) {
+                    Column(Modifier.padding(horizontal = 12.dp)) {
                         dayIdeas.forEachIndexed { i, idea ->
                             key(idea.id) {
-                                if (i > 0) Box(Modifier.padding(start = 4.dp).fillMaxWidth().height(1.dp).background(Calm.divider()))
+                                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
                                 IdeaRow(idea, player, actions, attachments[idea.id].orEmpty()) { editingId = idea.id }
                             }
                         }
@@ -128,7 +137,7 @@ fun IdeasContent(
                 }
             }
             Text("${ideas.size} idea" + (if (ideas.size == 1) "" else "s") + " · only on this phone",
-                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 26.dp, top = 8.dp))
         }
     }
     editing?.let { idea ->
@@ -149,7 +158,7 @@ private fun Composer(player: IdeaPlayer, actions: IdeaActions) {
     var staged by rememberSaveable(stateSaver = stagedMediaSaver) { mutableStateOf(listOf<StagedMedia>()) }
     var menu by remember { mutableStateOf(false) }
     val picker = rememberMediaPicker { staged = staged + it }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Look.card())) {
         if (staged.isNotEmpty() || picker.busy > 0) {
             AttachmentStrip(
                 items = staged.map { it.item() }, player = player, busy = picker.busy,
@@ -162,7 +171,7 @@ private fun Composer(player: IdeaPlayer, actions: IdeaActions) {
                 if (text.isEmpty()) Text("Write an idea…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
                 BasicTextField(
                     value = text, onValueChange = { text = it }, maxLines = 6,
-                    textStyle = TextStyle(fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface),
+                    textStyle = LocalTextStyle.current.copy(fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth(),
@@ -177,12 +186,12 @@ private fun Composer(player: IdeaPlayer, actions: IdeaActions) {
             val enabled = text.isNotBlank() || staged.isNotEmpty()
             Box(
                 Modifier.size(44.dp).clip(CircleShape)
-                    .background(if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .background(if (enabled) Look.Coral else MaterialTheme.colorScheme.surfaceContainerHighest)
                     .clickable(enabled = enabled) { actions.add(text, staged); text = ""; staged = emptyList() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.AutoMirrored.Filled.Send, "Save idea", modifier = Modifier.size(20.dp),
-                    tint = if (enabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    tint = if (enabled) Look.OnCoral else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

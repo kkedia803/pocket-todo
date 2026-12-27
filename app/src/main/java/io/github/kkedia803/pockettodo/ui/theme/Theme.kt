@@ -18,6 +18,11 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import io.github.kkedia803.pockettodo.data.Priority
+import io.github.kkedia803.pockettodo.R
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
+import androidx.compose.material3.Typography
 
 private val Brand = Color(0xFF0F6B5C)
 
@@ -103,7 +108,53 @@ private val Dark = darkColorScheme(
     outline = Color(0xFF84938E), outlineVariant = Color(0xFF34423E),
 )
 
+/** The design's typeface (SIL Open Font License, see assets/licences). */
+val Figtree = FontFamily(
+    Font(R.font.figtree_400, FontWeight.Normal),
+    Font(R.font.figtree_500, FontWeight.Medium),
+    Font(R.font.figtree_600, FontWeight.SemiBold),
+    Font(R.font.figtree_700, FontWeight.Bold),
+    Font(R.font.figtree_800, FontWeight.ExtraBold),
+)
+
+private fun Typography.inFigtree() = copy(
+    displayLarge = displayLarge.copy(fontFamily = Figtree), displayMedium = displayMedium.copy(fontFamily = Figtree),
+    displaySmall = displaySmall.copy(fontFamily = Figtree), headlineLarge = headlineLarge.copy(fontFamily = Figtree),
+    headlineMedium = headlineMedium.copy(fontFamily = Figtree), headlineSmall = headlineSmall.copy(fontFamily = Figtree),
+    titleLarge = titleLarge.copy(fontFamily = Figtree), titleMedium = titleMedium.copy(fontFamily = Figtree),
+    titleSmall = titleSmall.copy(fontFamily = Figtree), bodyLarge = bodyLarge.copy(fontFamily = Figtree),
+    bodyMedium = bodyMedium.copy(fontFamily = Figtree), bodySmall = bodySmall.copy(fontFamily = Figtree),
+    labelLarge = labelLarge.copy(fontFamily = Figtree), labelMedium = labelMedium.copy(fontFamily = Figtree),
+    labelSmall = labelSmall.copy(fontFamily = Figtree),
+)
+
+/** Fixed colours of the design: the dark header and the coloured rows look the same in both themes. */
+object Look {
+    val Ink = Color(0xFF121917)
+    val Deep = Color(0xFF26332F)
+    val Mist = Color(0xFFB9C7C3)
+    val Coral = Color(0xFFF08A5D)
+    val OnCoral = Color(0xFF2A1206)
+    val Sun = Color(0xFFF4C95D)
+    val OnSun = Color(0xFF2E2200)
+    val Mint = Color(0xFFCDEBE3)
+    val OnMint = Color(0xFF0B3B31)
+    val Teal = Color(0xFF0F6B5C)
+    val Sea = Color(0xFF7CC4B2)
+
+    /** The page behind the cards. */
+    @Composable fun page(): Color = if (isSystemInDarkTheme()) Color(0xFF121917) else Color(0xFFF4F7F6)
+
+    @Composable fun card(): Color = if (isSystemInDarkTheme()) Color(0xFF1C2724) else Color.White
+
+    /** The header card. Lifted a little in the dark theme so it stands off the page. */
+    @Composable fun header(): Color = if (isSystemInDarkTheme()) Color(0xFF1C2724) else Ink
+
+    @Composable fun warning(): Color = if (isSystemInDarkTheme()) Color(0xFF3D3010) else Color(0xFFFDF0C8)
+    @Composable fun onWarning(): Color = if (isSystemInDarkTheme()) Color(0xFFFFE09A) else OnSun
+}
+
 @Composable
 fun TodoTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
+    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, typography = Typography().inFigtree(), content = content)
 }

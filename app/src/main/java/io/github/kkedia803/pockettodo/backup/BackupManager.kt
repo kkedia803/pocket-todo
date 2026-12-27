@@ -224,7 +224,8 @@ class BackupManager private constructor(private val context: Context) {
         }
         val badDefault = notifications["default_reminder"]?.let { it !is Int || it !in -1..1439 } == true
         val badRetention = app["keep_completed_days"]?.let { it !is Int || (it != -1 && it <= 0) } == true
-        if (badToggle || badTime || badDefault || badRetention) throw BackupException("The backup contains invalid settings")
+        val badStyle = app["simple_list"]?.let { it !is Boolean } == true
+        if (badToggle || badTime || badDefault || badRetention || badStyle) throw BackupException("The backup contains invalid settings")
     }
 
     suspend fun clearRestoreStaging() = withContext(Dispatchers.IO) {

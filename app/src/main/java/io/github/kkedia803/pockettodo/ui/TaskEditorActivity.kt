@@ -1,5 +1,7 @@
 package io.github.kkedia803.pockettodo.ui
 
+import androidx.compose.material3.LocalTextStyle
+import io.github.kkedia803.pockettodo.ui.theme.Look
 import io.github.kkedia803.pockettodo.ui.theme.AppIcons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.ui.text.style.TextOverflow
@@ -245,15 +247,11 @@ private fun QuickAddSheet(defaultSomeday: Boolean, close: () -> Unit) {
         Spacer(Modifier.height(10.dp))
 
         // Title input with a live priority ring.
-        val accent = MaterialTheme.colorScheme.primary
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .drawBehind {
-                    val y = size.height - 1.dp.toPx()
-                    drawLine(accent, Offset(0f, y), Offset(size.width, y), strokeWidth = 2.dp.toPx())
-                }
-                .padding(start = 2.dp, end = 2.dp, bottom = 12.dp, top = 6.dp),
+                .border(2.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(32.dp))
+                .padding(horizontal = 18.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PriorityRing(effPriority, done = false, size = 24.dp)
@@ -266,7 +264,7 @@ private fun QuickAddSheet(defaultSomeday: Boolean, close: () -> Unit) {
                     value = text,
                     onValueChange = { text = it },
                     singleLine = true,
-                    textStyle = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface),
+                    textStyle = LocalTextStyle.current.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { save(keepOpen = false) }),
@@ -395,39 +393,43 @@ private fun TaskSheet(taskId: Long, close: () -> Unit) {
     fun act(block: suspend () -> Unit) { scope.launch { block(); close() } }
     fun saveDetails() = act { repo.updateDetails(t.id, title.ifBlank { t.title }, notes, priority, recurrence, dueMinutes, reminder) }
 
-    Sheet {
+    val (fill, onFill) = rowColors(t.copy(priority = priority))
+    Sheet(headerColor = fill, header = {
         Row(verticalAlignment = Alignment.Top) {
             Box(
                 Modifier.size(48.dp).clip(CircleShape).taskCheckbox(t.title, priority, t.isDone) { act { repo.toggleDone(t.id) } },
                 contentAlignment = Alignment.Center,
-            ) { PriorityRing(priority, done = t.isDone, size = 24.dp) }
+            ) {
+                if (t.isDone) Icon(Icons.Filled.Check, null, Modifier.size(28.dp), tint = onFill)
+                else Box(Modifier.size(28.dp).border(if (priority == Priority.HIGH) 3.dp else 2.dp, onFill, CircleShape))
+            }
             Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).padding(top = 8.dp)) {
                 BasicTextField(
                     value = title,
                     onValueChange = { title = it },
-                    textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, color = onFill),
+                    cursorBrush = SolidColor(onFill),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { saveDetails() }),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val status = when (t.status) {
                         TaskStatus.DONE -> "Completed"
                         TaskStatus.INACTIVE -> "Someday"
                         TaskStatus.ACTIVE -> t.localDate?.let { TaskLists.dateLabel(it, today) } ?: "Today"
                     }
-                    Tag(status)
+                    Tag(status, onFill)
                     if (t.rolloverCount > 0 && !t.isDone) {
-                        Tag("Carried over ${t.rolloverCount} day" + if (t.rolloverCount == 1) "" else "s", MaterialTheme.colorScheme.error)
+                        Tag("Carried over ${t.rolloverCount} day" + if (t.rolloverCount == 1) "" else "s", onFill)
                     }
-                    if (t.deferCount > 0) Tag("Deferred ${t.deferCount}×")
+                    if (t.deferCount > 0) Tag("Deferred ${t.deferCount}×", onFill)
                 }
             }
         }
-
+    }) {
         if (!t.isDone) {
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -513,48 +515,44 @@ internal fun Scrim(onDismiss: () -> Unit, content: @Composable () -> Unit) {
 
 /** Standard modal bottom sheet: solid surface, 28dp top corners, flush with the bottom edge. */
 @Composable
-internal fun Sheet(content: @Composable () -> Unit) {
+internal fun Sheet(headerColor: Color? = null, header: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
     Surface(
         // Swallow taps so touching the sheet doesn't dismiss it.
         modifier = Modifier.fillMaxWidth().imePadding()
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        color = Look.card(),
     ) {
-        Column(Modifier.heightIn(max = 760.dp).verticalScroll(rememberScrollState()).navigationBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp)) {
-            Box(
-                Modifier.align(Alignment.CenterHorizontally).width(32.dp).height(4.dp)
-                    .clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outlineVariant)
-            )
-            Spacer(Modifier.height(16.dp))
-            content()
+        Column(Modifier.heightIn(max = 760.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.fillMaxWidth().background(headerColor ?: Color.Transparent).padding(start = 20.dp, end = 20.dp, top = 12.dp)) {
+                Box(
+                    Modifier.align(Alignment.CenterHorizontally).width(32.dp).height(4.dp)
+                        .clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                )
+                Spacer(Modifier.height(16.dp))
+                if (header != null) {
+                    header()
+                    Spacer(Modifier.height(16.dp))
+                }
+            }
+            Column(Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) { content() }
         }
     }
 }
 
 @Composable
 internal fun PillButton(label: String, primary: Boolean, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(24.dp)
-    val p = MaterialTheme.colorScheme.primary
+    val bg = if (primary) Look.Coral else MaterialTheme.colorScheme.surfaceContainer
+    val fg = if (primary) Look.OnCoral else MaterialTheme.colorScheme.onSurface
     Box(
         modifier
-            .height(48.dp)
-            .clip(shape)
-            .then(if (primary) Modifier.background(if (enabled) p else p.copy(alpha = 0.35f)) else Modifier)
+            .height(52.dp)
+            .clip(CircleShape)
+            .background(if (enabled) bg else bg.copy(alpha = 0.45f))
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            label,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = when {
-                primary -> MaterialTheme.colorScheme.onPrimary
-                enabled -> p
-                else -> p.copy(alpha = 0.4f)
-            },
-        )
+        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (enabled) fg else fg.copy(alpha = 0.5f))
     }
 }
 
@@ -586,20 +584,20 @@ private fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .height(44.dp)
             .clip(CircleShape)
-            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(if (selected) MaterialTheme.colorScheme.inverseSurface else MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (selected) {
-            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimary)
+            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.inverseOnSurface)
             Spacer(Modifier.width(6.dp))
         }
         Text(
             label,
             fontSize = 14.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+            color = if (selected) MaterialTheme.colorScheme.inverseOnSurface else MaterialTheme.colorScheme.onSurface,
         )
     }
 }
@@ -768,7 +766,7 @@ private fun NotesField(value: String, onChange: (String) -> Unit) {
             value = value,
             onValueChange = onChange,
             maxLines = 4,
-            textStyle = TextStyle(fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface),
+            textStyle = LocalTextStyle.current.copy(fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             modifier = Modifier.fillMaxWidth(),
         )

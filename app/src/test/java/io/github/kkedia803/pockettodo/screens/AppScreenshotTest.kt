@@ -33,6 +33,14 @@ class AppScreenshotTest {
     }
 }
 
+class SimpleListScreenshotTest {
+    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5, maxPercentDifference = 1.0)
+
+    @Test fun simpleList() = paparazzi.snapshot {
+        TodoTheme { CalmHome(sample, notificationsOff = false, actions = HomeActions(), clock = screenshotClock, simple = true) }
+    }
+}
+
 class WelcomeScreenshotTest {
     @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5, maxPercentDifference = 1.0)
 

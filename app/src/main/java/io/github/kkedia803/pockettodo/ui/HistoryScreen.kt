@@ -1,9 +1,11 @@
 package io.github.kkedia803.pockettodo.ui
 
+import io.github.kkedia803.pockettodo.ui.theme.Look
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.lazy.itemsIndexed
 import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -15,23 +17,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,14 +56,11 @@ import androidx.compose.ui.unit.sp
 import io.github.kkedia803.pockettodo.data.History
 import io.github.kkedia803.pockettodo.data.HistoryPeriod
 import io.github.kkedia803.pockettodo.data.Task
-import io.github.kkedia803.pockettodo.ui.theme.Calm
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 /** What the History screen can do; kept apart from the database so the UI is previewable. */
 class HistoryActions(
-    /** Null when this is a destination of its own, with nothing to go back to. */
-    val back: (() -> Unit)? = null,
     val reopen: (Long) -> Unit = {},
     val open: (Long) -> Unit = {},
     val clearAll: () -> Unit = {},
@@ -99,50 +93,51 @@ fun HistoryContent(tasks: List<Task>, actions: HistoryActions, today: LocalDate 
     var menu by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
 
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+    LazyColumn(Modifier.fillMaxSize().background(Look.page())) {
         item(key = "top") {
-            Row(Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                actions.back?.let { back -> IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
-                Text("Calendar", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp,
-                    modifier = Modifier.weight(1f).padding(start = if (actions.back == null) 16.dp else 0.dp))
-                Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Delete all history", color = MaterialTheme.colorScheme.error) },
-                            onClick = { menu = false; confirmClear = true }, enabled = tasks.any { it.isDone })
+            HeaderCard {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Calendar", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Look.Mist, modifier = Modifier.weight(1f).padding(start = 4.dp))
+                    Box {
+                        HeaderButton(Icons.Filled.MoreVert, "More") { menu = true }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text("Delete all history", color = MaterialTheme.colorScheme.error) },
+                                onClick = { menu = false; confirmClear = true }, enabled = tasks.any { it.isDone })
+                        }
                     }
                 }
+                Headline(
+                    when {
+                        summary.currentStreak >= 2 -> "${summary.currentStreak} days in a row."
+                        tasks.any { it.isDone } -> "Look what you've done."
+                        else -> "Your history starts here."
+                    },
+                    Modifier.padding(start = 4.dp, top = 6.dp, bottom = 16.dp),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Stat("${summary.completed}", "completed", Modifier.weight(1f))
+                    Stat("${summary.bestStreak}", "best streak", Modifier.weight(1f))
+                    Stat(if (summary.busiestCount > 0) "${summary.busiestCount}" else "–",
+                        summary.busiestDay?.format(DateTimeFormatter.ofPattern("d MMM"))?.let { "best day · $it" } ?: "best day", Modifier.weight(1f))
+                }
             }
+            Spacer(Modifier.height(6.dp))
         }
-        item(key = "periods") {
+        item(key = "calendar") {
+            GroupCard {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                periods.forEachIndexed { i, p ->
-                    val sel = i == periodIndex
-                    val shape = RoundedCornerShape(12.dp)
-                    Box(
-                        Modifier.height(36.dp).clip(shape)
-                            .then(if (sel) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier.border(1.dp, Calm.border(), shape))
-                            .clickable { periodIndex = i; selected = null }.padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(p.label, fontSize = 14.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (sel) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    periods.forEachIndexed { i, p ->
+                        Pill(
+                            p.label, selected = i == periodIndex,
+                            selectedColor = MaterialTheme.colorScheme.inverseSurface, selectedContent = MaterialTheme.colorScheme.inverseOnSurface,
+                            color = MaterialTheme.colorScheme.surfaceContainer, content = MaterialTheme.colorScheme.onSurface,
+                        ) { periodIndex = i; selected = null }
                     }
                 }
+                Heatmap(counts, period, selected) { day -> selected = if (selected == day) null else day }
+                Spacer(Modifier.height(10.dp))
             }
-        }
-        item(key = "stats") {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Stat("${summary.completed}", "completed", Modifier.weight(1f))
-                Stat("${summary.currentStreak}", if (summary.currentStreak == 1) "day streak" else "day streak", Modifier.weight(1f))
-                Stat("${summary.bestStreak}", "best streak", Modifier.weight(1f))
-                Stat(if (summary.busiestCount > 0) "${summary.busiestCount}" else "–",
-                    summary.busiestDay?.format(DateTimeFormatter.ofPattern("d MMM"))?.let { "best day · $it" } ?: "best day", Modifier.weight(1f))
-            }
-        }
-        item(key = "heatmap") {
-            Heatmap(counts, period, selected) { day -> selected = if (selected == day) null else day }
         }
         item(key = "filter") {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -165,15 +160,15 @@ fun HistoryContent(tasks: List<Task>, actions: HistoryActions, today: LocalDate 
         }
         shown.forEach { (day, list) ->
             item(key = "d${day.toEpochDay()}") {
-                Text(
-                    (if (day.year == today.year) day.format(headerFmt) else day.format(headerFmtYear)).uppercase() + " · ${list.size}",
-                    fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp, color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 6.dp),
-                )
+                GroupLabel((if (day.year == today.year) day.format(headerFmt) else day.format(headerFmtYear)) + " · ${list.size}")
             }
-            items(list, key = { it.id }) { t ->
-                Box(Modifier.padding(start = 56.dp).fillMaxWidth().height(1.dp).background(Calm.divider()))
-                TaskRow(t, today, System.currentTimeMillis(), use24h, onToggle = { actions.reopen(t.id) }, onOpen = { actions.open(t.id) })
+            itemsIndexed(list, key = { _, t -> t.id }) { i, t ->
+                val top = if (i == 0) 24.dp else 0.dp
+                val bottom = if (i == list.lastIndex) 24.dp else 0.dp
+                Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))) {
+                    TaskRow(t, today, System.currentTimeMillis(), use24h, onToggle = { actions.reopen(t.id) }, onOpen = { actions.open(t.id) })
+                    if (i < list.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                }
             }
         }
         item(key = "end") { Spacer(Modifier.height(32.dp)) }
@@ -192,9 +187,9 @@ fun HistoryContent(tasks: List<Task>, actions: HistoryActions, today: LocalDate 
 
 @Composable
 private fun Stat(value: String, label: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 10.dp, vertical = 10.dp)) {
-        Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, lineHeight = 13.sp)
+    Column(modifier.clip(RoundedCornerShape(18.dp)).background(Look.Deep).padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text(label, fontSize = 12.sp, color = Look.Mist, maxLines = 2, lineHeight = 14.sp)
     }
 }
 

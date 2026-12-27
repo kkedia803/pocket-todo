@@ -18,6 +18,14 @@ object AppSettings {
     fun keepCompletedDays(context: Context): Int? =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("keep_completed_days", -1).takeIf { it > 0 }
 
+    /** False: tasks are rows filled with colour (the default). True: a plain list. */
+    fun simpleList(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("simple_list", false)
+
+    fun setSimpleList(context: Context, simple: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("simple_list", simple).apply()
+    }
+
     fun setKeepCompletedDays(context: Context, days: Int?) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("keep_completed_days", days ?: -1).apply()
     }

@@ -30,12 +30,12 @@ There's no iPhone version and no sync between devices.
 3. If Android asks, allow **Install unknown apps** for your browser or file manager. If Play Protect warns you,
    tap **More details → Install anyway**.
 4. Add the widget: long-press the home screen → **Widgets** → **Pocket Todo**. Or use
-   **Settings → Add widget to home screen** in the app.
+   **Settings → Appearance → Add widget to home screen** in the app.
 
 **Updating:** install the newer APK over the old one. Your tasks stay.
 
 **Coming from the older Todo Widget app?** Make a backup there (Backup → Back up now), install Pocket Todo,
-use **Settings → Restore from backup**, check your tasks, then uninstall the old app.
+use **Settings → Backup and restore → Restore from backup**, check your tasks, then uninstall the old app.
 
 ### If reminders arrive late
 
@@ -43,7 +43,7 @@ Some phone makers (Xiaomi, OnePlus, Samsung, Oppo, Vivo, Huawei and others) stop
 
 1. Allow notifications.
 2. In Android's settings, open **Apps → Pocket Todo → Battery** and allow background activity (the wording
-   varies: *Unrestricted*, *Don't optimise*, *Auto-launch*). **Settings → Battery and background** in the app
+   varies: *Unrestricted*, *Don't optimise*, *Auto-launch*). **Settings → Help and feedback** in the app
    opens this page, and **Reminders arriving late?** shows the steps for your phone
    (from [dontkillmyapp.com](https://dontkillmyapp.com)).
 
@@ -68,7 +68,9 @@ Some phone makers (Xiaomi, OnePlus, Samsung, Oppo, Vivo, Huawei and others) stop
 - **Forgot to tick something off?** Open the task and tap **I did this yesterday**.
 - **Each task can have** a due time, a reminder, a priority, a repeat, notes and attachments.
 - **Carry-over:** anything unfinished moves to the next day. "Carried over 2 days" and "Deferred 3×" show what keeps slipping.
-- **In the app:** swipe a task right to finish it, or left (or tap **»**) to move it to tomorrow. The bar at the top shows how much of today is done.
+- **This week at a glance:** tap a day in the date bar to see what's planned, or what you finished.
+- **Two list styles:** rows filled with colour (orange for high priority, yellow for carried over), or a plain list.
+- **In the app:** swipe a task right to finish it, or left (or tap **»**) to move it to tomorrow.
 
 ### Ideas
 A separate tab for thoughts that aren't tasks yet.
@@ -92,10 +94,10 @@ Open the **Calendar** tab.
 - **A GitHub-style calendar:** each day is shaded by how many tasks you finished. Tap a day to see only that day.
 - **Stats:** total completed, current streak, best streak and your busiest day. Switch between the past year and each calendar year.
 - **A list of everything you've finished, by day.** Tap a ring to reopen a task.
-- Completed tasks are kept forever. You can change that in Settings → History.
+- Completed tasks are kept forever. You can change that in Settings → History and data.
 
 ### Backup and restore
-Open it from Settings → Backup.
+Open it from Settings → Backup and restore.
 - **Back up now:** saves one verified `.zip` with tasks, history, ideas, attachments, voice notes and settings. Save it to a phone folder or to a document provider such as Google Drive, if installed.
 - **Automatic daily backup:** saves into a folder you choose and keeps the last 7.
 - **Restore:** shows what's in the backup and asks before replacing anything. Your current data is saved first, so **Undo last restore** can bring it back.
@@ -110,7 +112,7 @@ Open it from Settings → Backup.
 | Morning plan (8:00) | "7 tasks today · 2 carried over" | Plan my day |
 | Evening check-in (20:00) | "3 tasks still open" | Review · Move all to tomorrow |
 
-Turn each one on or off and change its time in Settings → Notifications. A reminder missed while the phone was off still arrives after it starts up, as long as it's less than 6 hours old.
+Turn each one on or off and change its time in Settings → Reminders. A reminder missed while the phone was off still arrives after it starts up, as long as it's less than 6 hours old.
 
 ## Privacy and permissions
 
@@ -137,7 +139,7 @@ background-work permissions, such as wake lock and network state.
 
 ## Feedback
 
-- In the app: **Settings → Email feedback** or **Report on GitHub**.
+- In the app: **Settings → Help and feedback**, then email or GitHub.
 - [Open an issue](https://github.com/kkedia803/pocket-todo/issues) for bugs and ideas.
 - Or email [kkdev011@gmail.com](mailto:kkdev011@gmail.com).
 
