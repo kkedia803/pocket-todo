@@ -55,7 +55,8 @@ class TodoWidgetReceiver : AppWidgetProvider() {
                     WidgetUpdater.update(context, widgetId)
                 }
                 // Data changes: the repository writes, then redraws every widget.
-                ACTION_TOGGLE -> TaskRepository.get(context).toggleDone(taskId)
+                // arg says which state the tapped ring was asking for, so a stale widget can't flip it back.
+                ACTION_TOGGLE -> TaskRepository.get(context).setDone(taskId, arg == 1)
                 ACTION_DEFER -> TaskRepository.get(context).deferToTomorrow(taskId)
             }
         }

@@ -1,11 +1,13 @@
 package io.github.kkedia803.pockettodo.data
 
 import android.content.Context
+import androidx.room.withTransaction
 import io.github.kkedia803.pockettodo.media.MediaRepository
 import io.github.kkedia803.pockettodo.notify.ReminderScheduler
 import io.github.kkedia803.pockettodo.widget.WidgetUpdater
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /**
  * Single place for every business rule. Each write refreshes all placed widgets and
@@ -13,7 +15,8 @@ import java.time.LocalDate
  */
 class TaskRepository private constructor(private val context: Context) {
 
-    private val dao = TodoDatabase.get(context).taskDao()
+    private val db = TodoDatabase.get(context)
+    private val dao = db.taskDao()
     private val media get() = MediaRepository.get(context)
 
     fun observeAll(): Flow<List<Task>> = dao.observeAll()
@@ -56,6 +59,18 @@ class TaskRepository private constructor(private val context: Context) {
 
     // ---------------------------------------------------------------- mutations
 
+    /**
+     * Every read-then-write runs as one transaction, so two taps arriving together (widget and
+     * notification, say) can't both see the old row.
+     */
+    private suspend fun <T> atomically(block: suspend () -> T): T = db.withTransaction { block() }
+
+    /** Changes one task and redraws. Does nothing if it no longer exists or [change] returns false. */
+    private suspend fun mutate(id: Long, change: suspend (Task) -> Boolean) {
+        val changed = atomically { dao.getById(id)?.let { change(it) } ?: false }
+        if (changed) onChanged()
+    }
+
     suspend fun add(
         title: String,
         date: LocalDate?,
@@ -73,7 +88,7 @@ class TaskRepository private constructor(private val context: Context) {
                 status = if (date == null) TaskStatus.INACTIVE else TaskStatus.ACTIVE,
                 date = date?.toEpochDay(),
                 recurrence = if (date == null) Recurrence.NONE else recurrence,
-                anchorDay = date?.dayOfMonth?.takeIf { recurrence == Recurrence.MONTHLY },
+                anchorDay = date?.dayOfMonth?.takeIf { recurrence.isMonthly },
                 dueMinutes = if (date == null) null else dueMinutes,
                 reminderMinutes = if (date == null || dueMinutes == null) null else reminderMinutes,
             )
@@ -91,8 +106,7 @@ class TaskRepository private constructor(private val context: Context) {
         recurrence: Recurrence,
         dueMinutes: Int?,
         reminderMinutes: Int?,
-    ) {
-        val t = dao.getById(id) ?: return
+    ) = mutate(id) { t ->
         val timeChanged = dueMinutes != t.dueMinutes || reminderMinutes != t.reminderMinutes
         dao.update(
             t.copy(
@@ -101,8 +115,8 @@ class TaskRepository private constructor(private val context: Context) {
                 priority = priority,
                 recurrence = recurrence,
                 anchorDay = when {
-                    recurrence != Recurrence.MONTHLY -> null
-                    t.recurrence == Recurrence.MONTHLY -> t.monthlyAnchor
+                    !recurrence.isMonthly -> null
+                    t.recurrence.isMonthly -> t.monthlyAnchor
                     else -> t.localDate?.dayOfMonth
                 },
                 dueMinutes = dueMinutes,
@@ -110,26 +124,39 @@ class TaskRepository private constructor(private val context: Context) {
                 snoozeUntil = if (timeChanged) null else t.snoozeUntil,
             )
         )
-        onChanged()
+        true
     }
 
-    suspend fun toggleDone(id: Long) {
-        val t = dao.getById(id) ?: return
+    suspend fun toggleDone(id: Long) = mutate(id) { t ->
         if (t.isDone) reopen(t) else complete(t)
-        onChanged()
+        true
+    }
+
+    /** Sets the state the user asked for; repeating it changes nothing. */
+    suspend fun setDone(id: Long, done: Boolean) = mutate(id) { t ->
+        if (t.isDone == done) return@mutate false
+        if (done) complete(t) else reopen(t)
+        true
     }
 
     /** Completes (never un-completes); used by the notification "Mark done" action. */
-    suspend fun markDone(id: Long) {
-        val t = dao.getById(id) ?: return
-        if (!t.isDone) { complete(t); onChanged() }
+    suspend fun markDone(id: Long) = setDone(id, true)
+
+    /** For a task that was finished yesterday but not ticked off then. */
+    suspend fun markDoneYesterday(id: Long) = mutate(id) { t ->
+        if (t.isDone) return@mutate false
+        complete(t, LocalDate.now().minusDays(1))
+        true
     }
 
-    private suspend fun complete(t: Task) {
+    private suspend fun complete(t: Task, on: LocalDate = LocalDate.now()) {
         val today = LocalDate.now()
         var spawned: Long? = null
         if (t.recurrence != Recurrence.NONE) {
-            val base = maxOf(t.localDate ?: today, today)
+            // The next one counts from the day it was done. Today's own occurrence (not one carried over)
+            // ticked as "yesterday" was done early, so it counts from today, like finishing it now.
+            val early = t.localDate == today && t.rolloverCount == 0
+            val base = if (on == today || early) maxOf(t.localDate ?: today, today) else on
             val anchor = t.monthlyAnchor
             spawned = dao.insert(
                 t.copy(
@@ -152,8 +179,8 @@ class TaskRepository private constructor(private val context: Context) {
         dao.update(
             t.copy(
                 status = TaskStatus.DONE,
-                completedAt = System.currentTimeMillis(),
-                completedOn = today.toEpochDay(),
+                completedAt = System.currentTimeMillis() - ChronoUnit.DAYS.between(on, today) * 86_400_000L,
+                completedOn = on.toEpochDay(),
                 anchorDay = t.monthlyAnchor,
                 spawnedId = spawned,
                 snoozeUntil = null,
@@ -183,8 +210,7 @@ class TaskRepository private constructor(private val context: Context) {
         )
     }
 
-    suspend fun deferTo(id: Long, date: LocalDate) {
-        val t = dao.getById(id) ?: return
+    suspend fun deferTo(id: Long, date: LocalDate) = mutate(id) { t ->
         dao.update(
             t.copy(
                 status = TaskStatus.ACTIVE,
@@ -195,41 +221,41 @@ class TaskRepository private constructor(private val context: Context) {
                 snoozeUntil = null,
             )
         )
-        onChanged()
+        true
     }
 
     suspend fun deferToTomorrow(id: Long) = deferTo(id, LocalDate.now().plusDays(1))
 
     /** Evening check-in action: push every open task of today to tomorrow. */
     suspend fun moveAllOpenToTomorrow(): Int {
-        val today = LocalDate.now()
-        val tomorrow = today.plusDays(1).toEpochDay()
-        val open = TaskLists.openToday(dao.getAll(), today)
-        open.forEach { t ->
-            dao.update(t.copy(date = tomorrow, anchorDay = t.monthlyAnchor, deferCount = t.deferCount + 1, rolloverCount = 0, snoozeUntil = null))
+        val moved = atomically {
+            val today = LocalDate.now()
+            val tomorrow = today.plusDays(1).toEpochDay()
+            val open = TaskLists.openToday(dao.getAll(), today)
+            open.forEach { t ->
+                dao.update(t.copy(date = tomorrow, anchorDay = t.monthlyAnchor, deferCount = t.deferCount + 1, rolloverCount = 0, snoozeUntil = null))
+            }
+            open.size
         }
         onChanged()
-        return open.size
+        return moved
     }
 
     /** Re-notify about this task [minutes] from now. */
-    suspend fun snooze(id: Long, minutes: Int) {
-        val t = dao.getById(id) ?: return
+    suspend fun snooze(id: Long, minutes: Int) = mutate(id) { t ->
         dao.update(t.copy(snoozeUntil = System.currentTimeMillis() + minutes * 60_000L))
-        onChanged()
+        true
     }
 
-    suspend fun makeInactive(id: Long) {
-        val t = dao.getById(id) ?: return
+    suspend fun makeInactive(id: Long) = mutate(id) { t ->
         dao.update(t.copy(status = TaskStatus.INACTIVE, date = null, rolloverCount = 0, snoozeUntil = null))
-        onChanged()
+        true
     }
 
-    suspend fun activate(id: Long, date: LocalDate = LocalDate.now()) {
-        val t = dao.getById(id) ?: return
-        val anchor = date.dayOfMonth.takeIf { t.recurrence == Recurrence.MONTHLY }
+    suspend fun activate(id: Long, date: LocalDate = LocalDate.now()) = mutate(id) { t ->
+        val anchor = date.dayOfMonth.takeIf { t.recurrence.isMonthly }
         dao.update(t.copy(status = TaskStatus.ACTIVE, date = date.toEpochDay(), rolloverCount = 0, anchorDay = anchor))
-        onChanged()
+        true
     }
 
     suspend fun delete(id: Long) {

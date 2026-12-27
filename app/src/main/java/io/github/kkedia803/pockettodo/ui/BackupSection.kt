@@ -22,6 +22,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,15 +35,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
-import io.github.kkedia803.pockettodo.backup.BackupException
+import androidx.work.WorkInfo
 import io.github.kkedia803.pockettodo.backup.BackupManager
 import io.github.kkedia803.pockettodo.backup.BackupManifest
 import io.github.kkedia803.pockettodo.backup.BackupSettings
 import io.github.kkedia803.pockettodo.backup.BackupWorker
+import io.github.kkedia803.pockettodo.backup.RestoreState
 import io.github.kkedia803.pockettodo.data.AppSettings
 import io.github.kkedia803.pockettodo.data.TaskRepository
 import io.github.kkedia803.pockettodo.media.MediaRepository
 import io.github.kkedia803.pockettodo.media.formatSize
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -87,11 +91,15 @@ internal fun HistorySettings() {
 
 /** Settings → Backup: back up now, restore, automatic daily backups, storage used. */
 @Composable
-internal fun BackupSettingsSection() {
+internal fun BackupSettingsSection(manualBackups: Flow<List<WorkInfo>>? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val backup = remember { BackupManager.get(context) }
-    var busy by remember { mutableStateOf<String?>(null) }
+    // Both kinds of work run outside this screen; it only watches, so rotating it is harmless.
+    val restore by backup.restoreState.collectAsState()
+    // Screenshot tests pass their own, as they have no WorkManager.
+    val manual by remember { manualBackups ?: BackupWorker.manualBackups(context) }.collectAsState(initial = emptyList())
+    var waitingFor by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingRestore by remember { mutableStateOf<Pair<Uri, BackupManifest>?>(null) }
     var folder by remember { mutableStateOf(BackupSettings.folder(context)) }
     var folderMenu by remember { mutableStateOf(false) }
@@ -100,15 +108,34 @@ internal fun BackupSettingsSection() {
     LaunchedEffect(refresh) { usage = MediaRepository.get(context).usage().total }
 
     fun toast(s: String) = Toast.makeText(context, s, Toast.LENGTH_LONG).show()
-    fun fail(e: Exception) = toast((e as? BackupException)?.message ?: "Something went wrong: ${e.message ?: e.javaClass.simpleName}")
+    fun fail(e: Exception) = toast(BackupManager.failureMessage(e))
+
+    LaunchedEffect(manual, waitingFor) {
+        val done = manual.firstOrNull { it.id.toString() == waitingFor && it.state.isFinished } ?: return@LaunchedEffect
+        waitingFor = null
+        refresh++
+        toast(BackupWorker.outcome(done))
+    }
+    LaunchedEffect(restore) {
+        when (val state = restore) {
+            is RestoreState.Done -> {
+                val r = state.result
+                toast(buildString {
+                    append("Restored ").append(summary(r.manifest))
+                    if (r.missingFiles > 0) append(" (${r.missingFiles} files were missing)")
+                    if (!r.settingsRestored) append(". Some settings couldn't be saved.")
+                })
+                backup.restoreShown()
+                (context as? Activity)?.recreate() // settings screens re-read their values
+            }
+            is RestoreState.Failed -> { toast(state.message); backup.restoreShown() }
+            else -> Unit
+        }
+    }
 
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        busy = "Backing up…"
-        scope.launch {
-            try { toast("Backed up " + summary(backup.backupTo(uri))) } catch (e: Exception) { fail(e) }
-            busy = null
-        }
+        try { waitingFor = BackupWorker.backupNow(context, uri).toString() } catch (e: Exception) { fail(e) }
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -177,36 +204,26 @@ internal fun BackupSettingsSection() {
             confirmButton = {
                 TextButton(onClick = {
                     pendingRestore = null
-                    busy = "Restoring…"
-                    scope.launch {
-                        try {
-                            val r = backup.restore(uri)
-                            toast(buildString {
-                                append("Restored ").append(summary(r.manifest))
-                                if (r.missingFiles > 0) append(" (${r.missingFiles} files were missing)")
-                                if (!r.settingsRestored) append(". Some settings couldn't be saved.")
-                            })
-                            (context as? Activity)?.recreate() // settings screens re-read their values
-                        } catch (e: Exception) { fail(e) }
-                        busy = null
-                        refresh++
-                    }
+                    backup.startRestore(uri)
                 }) { Text("Replace and restore") }
             },
             dismissButton = { TextButton(onClick = { pendingRestore = null }) { Text("Cancel") } },
         )
     }
 
-    busy?.let { label ->
+    val restoreRunning = restore == RestoreState.Running
+    val backingUp = waitingFor != null && manual.none { it.id.toString() == waitingFor && it.state.isFinished }
+    if (restoreRunning || backingUp) {
         AlertDialog(
             onDismissRequest = {},
             properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-            confirmButton = {},
+            // A backup carries on by itself, so it can be hidden. A restore replaces the data being shown.
+            confirmButton = { if (!restoreRunning) TextButton(onClick = { waitingFor = null }) { Text("Hide") } },
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
                     Spacer(Modifier.width(16.dp))
-                    Column { Text(label, style = MaterialTheme.typography.bodyLarge) }
+                    Column { Text(if (restoreRunning) "Restoring…" else "Backing up…", style = MaterialTheme.typography.bodyLarge) }
                 }
             },
         )

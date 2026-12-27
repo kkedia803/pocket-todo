@@ -27,6 +27,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -83,6 +84,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,6 +92,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -144,6 +152,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch { TaskRepository.get(this@MainActivity).rolloverAndRefresh() }
+        BackupManager.get(this).catchUpAutoBackup()
     }
 }
 
@@ -153,6 +162,8 @@ private enum class Screen { HOME, SETTINGS, HISTORY }
 private fun AppRoot() {
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
     BackHandler(enabled = screen != Screen.HOME) { screen = Screen.HOME }
+    // Keeps each screen's saveable state (an unsent idea, the open tab) while another is showing.
+    val screenState = rememberSaveableStateHolder()
     AnimatedContent(
         targetState = screen,
         transitionSpec = {
@@ -162,10 +173,12 @@ private fun AppRoot() {
         label = "screen",
     ) { s ->
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-            when (s) {
-                Screen.HOME -> HomeScreen(onSettings = { screen = Screen.SETTINGS }, onCompleted = { screen = Screen.HISTORY })
-                Screen.SETTINGS -> SettingsScreen(onBack = { screen = Screen.HOME })
-                Screen.HISTORY -> HistoryScreen(onBack = { screen = Screen.HOME })
+            screenState.SaveableStateProvider(s) {
+                when (s) {
+                    Screen.HOME -> HomeScreen(onSettings = { screen = Screen.SETTINGS }, onCompleted = { screen = Screen.HISTORY })
+                    Screen.SETTINGS -> SettingsScreen(onBack = { screen = Screen.HOME })
+                    Screen.HISTORY -> HistoryScreen(onBack = { screen = Screen.HOME })
+                }
             }
         }
     }
@@ -467,22 +480,32 @@ private fun SwipeTaskRow(task: Task, today: LocalDate, now: Long, use24h: Boolea
             }
         },
     ) {
-        TaskRow(task, today, now, use24h, onToggle, onOpen, attachments)
+        // The swipe has no screen-reader equivalent, so offer the same move as a named action.
+        TaskRow(task, today, now, use24h, onToggle, onOpen, attachments, onTomorrow = onTomorrow.takeIf { canDefer })
     }
 }
 
 /** Flat row: priority ring, title, one line of colour-coded detail. */
 @Composable
-internal fun TaskRow(task: Task, today: LocalDate, now: Long, use24h: Boolean, onToggle: () -> Unit, onOpen: () -> Unit, attachments: Int = 0) {
+internal fun TaskRow(
+    task: Task, today: LocalDate, now: Long, use24h: Boolean, onToggle: () -> Unit, onOpen: () -> Unit,
+    attachments: Int = 0, onTomorrow: (() -> Unit)? = null,
+) {
     val due = if (task.isDone) null else TaskLists.dueLine(task, now, use24h)
     val meta = TaskLists.meta(task, today, skipTime = due != null, use24h = use24h)
     val pop by animateFloatAsState(if (task.isDone) 1f else 0f, spring(dampingRatio = 0.4f), label = "pop")
     Row(
         // Solid, so the swipe action colour only shows where the row has moved away.
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).clickable(onClick = onOpen).padding(end = 16.dp),
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).clickable(onClick = onOpen)
+            .semantics {
+                if (onTomorrow != null) {
+                    customActions = listOf(CustomAccessibilityAction("Move to tomorrow") { onTomorrow(); true })
+                }
+            }
+            .padding(end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(56.dp).clip(CircleShape).clickable(onClick = onToggle), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(56.dp).clip(CircleShape).taskCheckbox(task.title, task.priority, task.isDone, onToggle), contentAlignment = Alignment.Center) {
             Box(Modifier.scale(1f + 0.6f * pop * (1f - pop))) { PriorityRing(task.priority, task.isDone, 24.dp) }
         }
         Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
@@ -519,6 +542,13 @@ internal fun TaskRow(task: Task, today: LocalDate, now: Long, use24h: Boolean, o
         }
     }
 }
+
+/** The priority ring is only drawn, so say what it is and what tapping it does. */
+internal fun Modifier.taskCheckbox(title: String, priority: Int, done: Boolean, onToggle: () -> Unit): Modifier =
+    toggleable(value = done, role = Role.Checkbox, onValueChange = { onToggle() }).semantics {
+        contentDescription = if (priority == Priority.NONE) title else "$title, ${Priority.labels[priority].lowercase()} priority"
+        stateDescription = if (done) "Done" else "Not done"
+    }
 
 // ============================================================================= history
 
@@ -595,6 +625,11 @@ private fun SettingsScreen(onBack: () -> Unit) {
         SettingValue("Reminders arriving late?", "Some phone makers stop background apps. See the fix for yours", "") {
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(batteryHelpUrl()))) }
         }
+
+        SectionHeader("Feedback")
+        SettingValue("Email feedback", "Opens a draft in your email app", "") { emailFeedback(context) }
+        SettingDivider()
+        SettingValue("Report on GitHub", "A public issue, in your browser. Needs a GitHub account", "") { sendFeedback(context) }
 
         AboutFooter()
     }

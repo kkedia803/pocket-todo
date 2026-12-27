@@ -58,4 +58,23 @@ class ReminderPlannerTest {
         val t = report.copy(snoozeUntil = at(11, 15))
         assertEquals(ReminderEvent(at(11, 15), EventKind.SNOOZE, 7), ReminderPlanner.next(listOf(t), noDaily, at(11), zone))
     }
+
+    private val existing = report.copy(createdAt = 0)
+
+    @Test fun anOverdueAlarmStillOwesItsReminder() {
+        val owed = ReminderPlanner.missed(listOf(existing), noDaily, at(9), armedAt = at(10, 30), now = at(11, 5), zone = zone)
+        assertEquals(listOf(ReminderEvent(at(11), EventKind.DUE, 7)), owed)
+    }
+
+    @Test fun nothingIsOwedWhileTheAlarmIsStillAhead() {
+        assertEquals(emptyList<ReminderEvent>(), ReminderPlanner.missed(listOf(existing), noDaily, at(9), at(10, 30), at(10), zone))
+        assertEquals(emptyList<ReminderEvent>(), ReminderPlanner.missed(listOf(existing), noDaily, at(9), null, at(12), zone))
+    }
+
+    @Test fun newSnoozedAndFinishedTasksAreNotAnnounced() {
+        fun owed(task: Task) = ReminderPlanner.missed(listOf(task), noDaily, at(9), at(10, 30), at(11, 5), zone)
+        assertEquals(emptyList<ReminderEvent>(), owed(report.copy(createdAt = at(11, 4))))
+        assertEquals(emptyList<ReminderEvent>(), owed(existing.copy(snoozeUntil = at(12))))
+        assertEquals(emptyList<ReminderEvent>(), owed(existing.copy(status = TaskStatus.DONE)))
+    }
 }

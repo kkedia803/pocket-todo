@@ -62,7 +62,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -86,6 +86,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.kkedia803.pockettodo.data.Attachment
 import io.github.kkedia803.pockettodo.data.IdeaLists
 import io.github.kkedia803.pockettodo.data.MediaKind
@@ -100,6 +101,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 import kotlin.math.abs
 
 /** One thing to show in an attachment strip: a saved [Attachment] or a not-yet-saved [StagedMedia]. */
@@ -386,26 +388,18 @@ class MediaPicker internal constructor(
 fun rememberMediaPicker(onAdded: (StagedMedia) -> Unit): MediaPicker {
     val context = LocalContext.current
     val repo = remember { MediaRepository.get(context) }
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableIntStateOf(0) }
-    var recording by remember { mutableStateOf(false) }
+    // Saveable, so a recreated screen finds the same ViewModel again.
+    val key = rememberSaveable { UUID.randomUUID().toString() }
+    val work: PickerViewModel = viewModel(key = key) { PickerViewModel(context) }
     var cameraPath by rememberSaveable { mutableStateOf<String?>(null) }
+    val added by rememberUpdatedState(onAdded)
 
-    fun importAll(uris: List<android.net.Uri>) {
-        if (uris.isEmpty()) return
-        busy += uris.size
-        scope.launch {
-            uris.forEach { uri ->
-                runCatching { repo.import(uri) }
-                    .onSuccess(onAdded)
-                    .onFailure { Toast.makeText(context, "Couldn't add that file", Toast.LENGTH_SHORT).show() }
-                busy -= 1
-            }
-        }
+    LaunchedEffect(work.ready.size) {
+        while (work.ready.isNotEmpty()) added(work.ready.removeAt(0))
     }
 
-    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { importAll(it) }
-    val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { importAll(it) }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { work.import(it) }
+    val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { work.import(it) }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val f = cameraPath?.let(::File)
         cameraPath = null
@@ -415,12 +409,12 @@ fun rememberMediaPicker(onAdded: (StagedMedia) -> Unit): MediaPicker {
         } else f?.delete()
     }
 
-    if (recording) {
-        AudioRecordDialog(onDismiss = { recording = false }) { staged -> recording = false; onAdded(staged) }
+    if (work.recording) {
+        AudioRecordDialog(work.recorder, onDismiss = { work.recording = false }) { staged -> work.recording = false; onAdded(staged) }
     }
 
     return MediaPicker(
-        busy = busy,
+        busy = work.busy,
         gallery = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
         camera = {
             val f = repo.newFile(MediaKind.IMAGE, ".jpg")
@@ -430,7 +424,7 @@ fun rememberMediaPicker(onAdded: (StagedMedia) -> Unit): MediaPicker {
                 Toast.makeText(context, "No camera app found", Toast.LENGTH_SHORT).show()
             }
         },
-        record = { recording = true },
+        record = { work.recording = true },
         file = { files.launch(arrayOf("*/*")) },
     )
 }
@@ -471,13 +465,12 @@ private fun MenuRow(label: String, icon: ImageVector, onClick: () -> Unit) {
 
 /** Small recorder dialog for audio attachments (same engine as voice ideas). */
 @Composable
-fun AudioRecordDialog(onDismiss: () -> Unit, onDone: (StagedMedia) -> Unit) {
+fun AudioRecordDialog(recorder: IdeaRecorder, onDismiss: () -> Unit, onDone: (StagedMedia) -> Unit) {
     val context = LocalContext.current
     val repo = remember { MediaRepository.get(context) }
-    val recorder = remember { IdeaRecorder(context) }
     var elapsed by remember { mutableLongStateOf(0L) }
     var error by remember { mutableStateOf<String?>(null) }
-    var started by remember { mutableStateOf(false) }
+    var started by remember { mutableStateOf(recorder.isRecording) }
 
     fun start() {
         try {
@@ -490,6 +483,7 @@ fun AudioRecordDialog(onDismiss: () -> Unit, onDone: (StagedMedia) -> Unit) {
         if (ok) start() else error = "Microphone access is off. Turn it on in Settings to record."
     }
     LaunchedEffect(Unit) {
+        if (recorder.isRecording) return@LaunchedEffect // still going from before a rotation
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) start()
         else permission.launch(Manifest.permission.RECORD_AUDIO)
     }

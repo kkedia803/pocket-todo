@@ -35,7 +35,9 @@ Requires Android 8.0 or newer.
   - Dates: `today`, `tonight`, `tomorrow` / `tmrw`, weekday names, `next week`, `someday`
   - Times: `6pm`, `18:30`, `at 9`
   - Priority: `!high` `!med` `!low` (or `!!!` `!!` `!`)
-  - Repeats: `daily`, `weekdays`, `weekly`, `monthly`, `every week`
+  - Repeats: `daily`, `weekdays`, `weekly`, `monthly`, `every 2 weeks`, `every other day`, `every tue and thu`
+- **Custom repeats:** every so many days, weeks or months, or on the weekdays you choose.
+- **Forgot to tick something off?** Open the task and tap **I did this yesterday**.
 - **Each task can have** a due time, a reminder, a priority, a repeat, notes and attachments.
 - **Carry-over:** anything unfinished moves to the next day. "Carried over 2 days" and "Deferred 3×" show what keeps slipping.
 - **In the app:** swipe a task right to finish it, or left to move it to tomorrow.
@@ -124,6 +126,8 @@ widget always shows the right day anyway, but for reminders to arrive on time:
 | Alarms (exact) | Reminders at the exact minute, and the midnight carry-over |
 | Microphone | Voice ideas and audio attachments (asked only when you record) |
 | Run at startup | Re-plan reminders after the phone restarts |
+
+A foreground-service (data sync) permission lets a large backup finish, with a notification while it runs.
 
 There's no internet, storage, camera or location permission. WorkManager supplies wake-lock, network-state, and foreground-service permissions for background work.
 

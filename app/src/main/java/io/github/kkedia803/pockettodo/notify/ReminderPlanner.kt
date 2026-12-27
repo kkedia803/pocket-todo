@@ -91,6 +91,27 @@ object ReminderPlanner {
             .sortedBy { it.atMillis }
     }
 
+    /**
+     * What a pending alarm should have shown but didn't, found when a data change is about to re-plan.
+     * [armedAt] is when that alarm was meant to fire. Nothing is missed while it is still ahead.
+     * Events for a time before the task existed, and tasks snoozed to later, are left out.
+     */
+    fun missed(
+        tasks: List<Task>,
+        prefs: NotifyPrefs,
+        lastCheck: Long?,
+        armedAt: Long?,
+        now: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): List<ReminderEvent> {
+        if (lastCheck == null || armedAt == null || armedAt > now) return emptyList()
+        val byId = tasks.associateBy { it.id }
+        return dueBetween(tasks, prefs, catchUpStart(lastCheck, now), now, zone).filter { event ->
+            val task = byId[event.taskId] ?: return@filter event.taskId == null
+            event.atMillis >= task.createdAt && (task.snoozeUntil ?: 0) <= now
+        }
+    }
+
     internal const val EARLY_ALARM_TOLERANCE_MILLIS = 30_000L
 
     /** After a clock rollback, start from the new time. Normal early deliveries may overlap. */

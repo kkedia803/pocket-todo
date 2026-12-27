@@ -7,6 +7,9 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.core.app.ActivityOptionsCompat
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -21,5 +24,8 @@ fun WithRegistry(content: @Composable () -> Unit) {
             override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) = Unit
         }
     }
-    CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) { content() }
+    val models = object : ViewModelStoreOwner {
+        override val viewModelStore = ViewModelStore()
+    }
+    CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner, LocalViewModelStoreOwner provides models) { content() }
 }

@@ -23,10 +23,17 @@ object ReminderScheduler {
     private const val ACTION_FIRE = "io.github.kkedia803.pockettodo.action.REMINDER_FIRE"
     private const val PREFS = "reminder_state"
     private const val KEY_LAST_CHECK = "last_check"
+    private const val KEY_ARMED_AT = "armed_at"
+    private val lock = Any()
 
-    /** Plan the next alarm after a data or settings change. Past events are not re-sent. */
-    fun reschedule(context: Context, tasks: List<Task>) {
+    /**
+     * Plan the next alarm after a data or settings change. If the pending alarm is overdue (delayed
+     * by the system, or lost when the app was stopped), what it owed is posted first.
+     */
+    fun reschedule(context: Context, tasks: List<Task>) = synchronized(lock) {
         val now = System.currentTimeMillis()
+        ReminderPlanner.missed(tasks, NotifySettings.load(context), lastCheck(context), armedAt(context), now)
+            .forEach { Notifier.post(context, it, tasks) }
         setLastCheck(context, now)
         schedule(context, tasks, now)
     }
@@ -36,14 +43,16 @@ object ReminderScheduler {
         val repo = TaskRepository.get(context)
         repo.rollover()
         val tasks = repo.getAll()
-        val prefs = NotifySettings.load(context)
-        // A little slack so an alarm delivered a few seconds early still counts.
-        val now = System.currentTimeMillis()
-        val through = now + ReminderPlanner.EARLY_ALARM_TOLERANCE_MILLIS
-        val last = ReminderPlanner.catchUpStart(lastCheck(context), now)
-        ReminderPlanner.dueBetween(tasks, prefs, last, through).forEach { Notifier.post(context, it, tasks) }
-        setLastCheck(context, through)
-        schedule(context, tasks, through)
+        synchronized(lock) {
+            val prefs = NotifySettings.load(context)
+            // A little slack so an alarm delivered a few seconds early still counts.
+            val now = System.currentTimeMillis()
+            val through = now + ReminderPlanner.EARLY_ALARM_TOLERANCE_MILLIS
+            val last = ReminderPlanner.catchUpStart(lastCheck(context), now)
+            ReminderPlanner.dueBetween(tasks, prefs, last, through).forEach { Notifier.post(context, it, tasks) }
+            setLastCheck(context, through)
+            schedule(context, tasks, through)
+        }
         // Due-soon / overdue styling in the widget changes at these moments too.
         WidgetUpdater.updateAll(context, fresh = true)
     }
@@ -56,7 +65,9 @@ object ReminderScheduler {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val next = ReminderPlanner.next(tasks, NotifySettings.load(context), after)
-        if (next == null) { am.cancel(pi); return }
+        val state = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        if (next == null) { am.cancel(pi); state.remove(KEY_ARMED_AT).apply(); return }
+        state.putLong(KEY_ARMED_AT, next.atMillis).apply()
         if (canExact(context)) {
             am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.atMillis, pi)
         } else {
@@ -71,6 +82,9 @@ object ReminderScheduler {
 
     private fun lastCheck(context: Context): Long? =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_LAST_CHECK, -1L).takeIf { it > 0 }
+
+    private fun armedAt(context: Context): Long? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_ARMED_AT, -1L).takeIf { it > 0 }
 
     private fun setLastCheck(context: Context, value: Long) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(KEY_LAST_CHECK, value).apply()

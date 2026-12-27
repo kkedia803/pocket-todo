@@ -83,10 +83,16 @@ object BackupFormat {
     // ------------------------------------------------------------------ zip
 
     /** Writes a backup. [files] maps a relative path ("media/images/x.jpg") to the file on disk. */
-    fun write(out: OutputStream, manifest: BackupManifest, data: BackupData, files: Map<String, File>) {
+    fun write(
+        out: OutputStream,
+        manifest: BackupManifest,
+        data: BackupData,
+        files: Map<String, File>,
+        checkActive: () -> Unit = {},
+    ) {
         require(manifest.format == FORMAT)
         if (files.size > MAX_FILES) throw BackupException("A backup can contain at most $MAX_FILES files")
-        val budget = ArchiveBudget()
+        val budget = ArchiveBudget(checkActive)
         val checksums = JSONObject()
         ZipOutputStream(out.buffered()).use { zip ->
             zip.setLevel(Deflater.BEST_SPEED) // photos and video are already compressed
@@ -128,14 +134,19 @@ object BackupFormat {
         readArchive(input, dest.canonicalFile)
 
     /** Reads back written contents without extracting any files. */
-    fun verify(input: InputStream): BackupManifest = readArchive(input, null).first
+    fun verify(input: InputStream, checkActive: () -> Unit = {}): BackupManifest =
+        readArchive(input, null, checkActive).first
 
-    private fun readArchive(input: InputStream, root: File?): Pair<BackupManifest, BackupData> {
+    private fun readArchive(
+        input: InputStream,
+        root: File?,
+        checkActive: () -> Unit = {},
+    ): Pair<BackupManifest, BackupData> {
         var manifest: BackupManifest? = null
         var data: BackupData? = null
         var checksums: String? = null
         var skippedEntries = false
-        val budget = ArchiveBudget()
+        val budget = ArchiveBudget(checkActive)
         val contents = mutableMapOf<String, EntryIntegrity>()
 
         ZipInputStream(input.buffered()).use { zip ->
@@ -198,7 +209,7 @@ object BackupFormat {
 
     private data class EntryIntegrity(val size: Long, val sha256: String)
 
-    private class ArchiveBudget {
+    private class ArchiveBudget(private val checkActive: () -> Unit = {}) {
         private var bytes = 0L
         private var entries = 0
         private val buffer = ByteArray(64 * 1024)
@@ -211,6 +222,7 @@ object BackupFormat {
             val digest = MessageDigest.getInstance("SHA-256")
             var size = 0L
             while (true) {
+                checkActive()
                 val read = input.read(buffer)
                 if (read < 0) break
                 size += read
@@ -317,7 +329,7 @@ object BackupFormat {
 
     private fun taskJson(t: Task) = JSONObject()
         .put("id", t.id).put("title", t.title).put("notes", t.notes).put("priority", t.priority)
-        .put("status", t.status.name).putOpt2("date", t.date).put("recurrence", t.recurrence.name)
+        .put("status", t.status.name).putOpt2("date", t.date).put("recurrence", t.recurrence.code)
         .put("rolloverCount", t.rolloverCount).put("deferCount", t.deferCount).put("createdAt", t.createdAt)
         .putOpt2("completedAt", t.completedAt).putOpt2("completedOn", t.completedOn).putOpt2("spawnedId", t.spawnedId)
         .putOpt2("dueMinutes", t.dueMinutes).putOpt2("reminderMinutes", t.reminderMinutes).putOpt2("snoozeUntil", t.snoozeUntil).putOpt2("anchorDay", t.anchorDay)
@@ -325,7 +337,7 @@ object BackupFormat {
     private fun task(o: JSONObject) = Task(
         id = o.getLong("id"), title = o.getString("title"), notes = o.optString("notes"), priority = o.optInt("priority"),
         status = enumOr(o.optString("status"), TaskStatus.ACTIVE), date = o.longOrNull("date"),
-        recurrence = enumOr(o.optString("recurrence"), Recurrence.NONE),
+        recurrence = Recurrence.parse(o.optString("recurrence")),
         rolloverCount = o.optInt("rolloverCount"), deferCount = o.optInt("deferCount"), createdAt = o.getLong("createdAt"),
         completedAt = o.longOrNull("completedAt"), completedOn = o.longOrNull("completedOn"), spawnedId = o.longOrNull("spawnedId"),
         dueMinutes = o.intOrNull("dueMinutes"), reminderMinutes = o.intOrNull("reminderMinutes"), snoozeUntil = o.longOrNull("snoozeUntil"),

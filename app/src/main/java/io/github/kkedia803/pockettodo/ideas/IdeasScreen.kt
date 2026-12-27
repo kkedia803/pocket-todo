@@ -37,6 +37,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,8 +58,8 @@ import io.github.kkedia803.pockettodo.media.MediaItem
 import io.github.kkedia803.pockettodo.media.StagedMedia
 import io.github.kkedia803.pockettodo.media.item
 import io.github.kkedia803.pockettodo.media.rememberMediaPicker
+import io.github.kkedia803.pockettodo.media.stagedMediaSaver
 import androidx.compose.material3.IconButton
-import androidx.compose.runtime.rememberUpdatedState
 import io.github.kkedia803.pockettodo.data.IdeaLists
 import io.github.kkedia803.pockettodo.ui.theme.AppIcons
 import io.github.kkedia803.pockettodo.ui.theme.Calm
@@ -95,7 +96,8 @@ fun IdeasContent(
     zone: ZoneId = ZoneId.systemDefault(),
 ) {
     val player = rememberIdeaPlayer()
-    var editing by remember { mutableStateOf<Idea?>(null) }
+    var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val editing = ideas.firstOrNull { it.id == editingId }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Composer(player, actions)
         if (ideas.isEmpty()) {
@@ -119,7 +121,7 @@ fun IdeasContent(
                         dayIdeas.forEachIndexed { i, idea ->
                             key(idea.id) {
                                 if (i > 0) Box(Modifier.padding(start = 4.dp).fillMaxWidth().height(1.dp).background(Calm.divider()))
-                                IdeaRow(idea, player, actions, attachments[idea.id].orEmpty()) { editing = idea }
+                                IdeaRow(idea, player, actions, attachments[idea.id].orEmpty()) { editingId = idea.id }
                             }
                         }
                     }
@@ -132,21 +134,21 @@ fun IdeasContent(
     editing?.let { idea ->
         EditIdeaDialog(
             idea, player, actions, attachments[idea.id].orEmpty(),
-            onDismiss = { editing = null },
-            onSave = { actions.update(idea.id, it); editing = null },
-            onDelete = { if (player.playingId == idea.id) player.stop(); actions.delete(idea); editing = null },
+            onDismiss = { editingId = null },
+            onSave = { actions.update(idea.id, it); editingId = null },
+            onDelete = { if (player.playingId == idea.id) player.stop(); actions.delete(idea); editingId = null },
         )
     }
 }
 
 @Composable
 private fun Composer(player: IdeaPlayer, actions: IdeaActions) {
-    var text by remember { mutableStateOf("") }
-    var staged by remember { mutableStateOf(listOf<StagedMedia>()) }
+    // The draft stays until saved or removed. Copies left by a draft that is never restored are
+    // cleared by the orphan sweep, so nothing is deleted just because the composer left the screen.
+    var text by rememberSaveable { mutableStateOf("") }
+    var staged by rememberSaveable(stateSaver = stagedMediaSaver) { mutableStateOf(listOf<StagedMedia>()) }
     var menu by remember { mutableStateOf(false) }
     val picker = rememberMediaPicker { staged = staged + it }
-    val stagedNow by rememberUpdatedState(staged)
-    DisposableEffect(Unit) { onDispose { actions.discard(stagedNow) } }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) {
         if (staged.isNotEmpty() || picker.busy > 0) {
             AttachmentStrip(
@@ -270,7 +272,7 @@ private fun EditIdeaDialog(
     onDelete: () -> Unit,
 ) {
     val picker = rememberMediaPicker { actions.attach(idea.id, it) }
-    var text by remember { mutableStateOf(idea.text) }
+    var text by rememberSaveable(idea.id) { mutableStateOf(idea.text) }
     var confirmDelete by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,

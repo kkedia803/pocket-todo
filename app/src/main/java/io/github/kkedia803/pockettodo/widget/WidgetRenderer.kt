@@ -173,7 +173,7 @@ object WidgetRenderer {
 
         rv.setImageViewResource(R.id.ring, ringRes(task))
         rv.setContentDescription(R.id.ring_hit, if (done) "Mark ${task.title} not done" else "Complete ${task.title}")
-        rv.click(R.id.ring_hit, broadcast(c, TodoWidgetReceiver.ACTION_TOGGLE, ctx.widgetId, task.id))
+        rv.click(R.id.ring_hit, broadcast(c, TodoWidgetReceiver.ACTION_TOGGLE, ctx.widgetId, task.id, arg = if (done) 0 else 1))
 
         rv.setTextViewText(R.id.title, when {
             done -> SpannableString(task.title).apply { setSpan(StrikethroughSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
@@ -257,7 +257,7 @@ object WidgetRenderer {
                 rv.addView(R.id.list, RemoteViews(c.packageName, R.layout.widget_row_compact).apply {
                     setImageViewResource(R.id.ring, ringRes(t))
                     setContentDescription(R.id.ring_hit, "Complete ${t.title}")
-                    click(R.id.ring_hit, broadcast(c, TodoWidgetReceiver.ACTION_TOGGLE, ctx.widgetId, t.id))
+                    click(R.id.ring_hit, broadcast(c, TodoWidgetReceiver.ACTION_TOGGLE, ctx.widgetId, t.id, arg = 1))
                     setTextViewText(R.id.title, if (t.priority == Priority.HIGH) bold(t.title) else t.title)
                     click(R.id.title, editIntent(c, t.id))
                 })
@@ -290,7 +290,7 @@ object WidgetRenderer {
             rv.setViewVisibility(R.id.ring_hit, View.VISIBLE)
             rv.setImageViewResource(R.id.ring, ringRes(next))
             rv.setContentDescription(R.id.ring_hit, "Complete ${next.title}")
-            rv.click(R.id.ring_hit, broadcast(c, TodoWidgetReceiver.ACTION_TOGGLE, ctx.widgetId, next.id))
+            rv.click(R.id.ring_hit, broadcast(c, TodoWidgetReceiver.ACTION_TOGGLE, ctx.widgetId, next.id, arg = 1))
             val due = dueLine(ctx, next)
             rv.setTextViewText(R.id.label, if (due != null) due.first.let { if (due.second) it else "Due $it" } else "Next up · ${open.size} left")
             textColor(rv, c, R.id.label, when { due == null -> R.color.c_dim; due.second -> R.color.c_red; else -> R.color.c_amber })

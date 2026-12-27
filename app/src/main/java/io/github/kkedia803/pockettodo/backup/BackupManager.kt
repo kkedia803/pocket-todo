@@ -6,11 +6,21 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.room.withTransaction
 import io.github.kkedia803.pockettodo.BuildConfig
+import io.github.kkedia803.pockettodo.data.Attachment
+import io.github.kkedia803.pockettodo.data.Idea
+import io.github.kkedia803.pockettodo.data.MediaFiles
+import io.github.kkedia803.pockettodo.data.Task
 import io.github.kkedia803.pockettodo.data.TaskRepository
 import io.github.kkedia803.pockettodo.data.TodoDatabase
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -19,8 +29,17 @@ import java.io.OutputStream
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import kotlin.coroutines.coroutineContext
 
 data class RestoreResult(val manifest: BackupManifest, val missingFiles: Int, val settingsRestored: Boolean)
+
+/** A restore outlives the screen that started it, so its progress is kept here. */
+sealed interface RestoreState {
+    data object Idle : RestoreState
+    data object Running : RestoreState
+    data class Done(val result: RestoreResult) : RestoreState
+    data class Failed(val message: String) : RestoreState
+}
 
 /** Device-only backup settings. Not itself backed up: a folder permission doesn't move to another phone. */
 object BackupSettings {
@@ -33,6 +52,10 @@ object BackupSettings {
     fun lastError(c: Context): String? = p(c).getString("last_error", null)
     internal fun setAutoResult(c: Context, at: Long, error: String?) =
         p(c).edit().putLong("last_auto", at).putString("last_error", error).apply()
+
+    /** The automatic backup being written now; still set on the next run only if the app was killed. */
+    internal fun unfinished(c: Context): Uri? = p(c).getString("unfinished", null)?.let(Uri::parse)
+    internal fun setUnfinished(c: Context, uri: Uri?) = p(c).edit().putString("unfinished", uri?.toString()).commit()
 }
 
 /**
@@ -50,11 +73,16 @@ class BackupManager private constructor(private val context: Context) {
 
     // ------------------------------------------------------------------ backup
 
-    /** Called inside a Room transaction so queries and their referenced files stay consistent. */
-    private suspend fun writeSnapshot(out: OutputStream): BackupManifest {
-        val tasks = db.taskDao().getAll()
-        val ideas = db.ideaDao().getAll()
-        val attachments = db.attachmentDao().getAll()
+    private data class Rows(val tasks: List<Task>, val ideas: List<Idea>, val attachments: List<Attachment>)
+
+    private suspend fun rows() = Rows(db.taskDao().getAll(), db.ideaDao().getAll(), db.attachmentDao().getAll())
+
+    /**
+     * Writes [rows] and the files they refer to. Call inside [MediaFiles.keepWhile], started before
+     * the rows were read, and outside any transaction so the app stays usable.
+     */
+    private suspend fun writeSnapshot(out: OutputStream, rows: Rows): BackupManifest {
+        val (tasks, ideas, attachments) = rows
         val paths = attachments.map { it.relativePath } + ideas.mapNotNull { it.audioFile?.let { name -> "ideas/$name" } }
         val payload = paths.filter(BackupFormat::isSafePath).associateWith { File(files, it) }.filterValues { it.isFile }
         val prefs = prefsFiles.associateWith { name ->
@@ -65,7 +93,8 @@ class BackupManager private constructor(private val context: Context) {
             BackupFormat.FORMAT, System.currentTimeMillis(), BuildConfig.VERSION_CODE,
             tasks.size, ideas.size, attachments.size, payload.size,
         )
-        BackupFormat.write(out, manifest, BackupData(tasks, ideas, attachments, prefs), payload)
+        val job = coroutineContext
+        BackupFormat.write(out, manifest, BackupData(tasks, ideas, attachments, prefs), payload) { job.ensureActive() }
         return manifest
     }
 
@@ -81,13 +110,16 @@ class BackupManager private constructor(private val context: Context) {
         }
     }
 
-    private suspend fun writeVerified(uri: Uri): BackupManifest {
+    private suspend fun writeVerified(uri: Uri): BackupManifest = MediaFiles.keepWhile {
         val resolver = context.contentResolver
         val out = resolver.openOutputStream(uri, "wt") ?: throw BackupException("Couldn't open that location")
-        val manifest = out.use { db.withTransaction { writeSnapshot(it) } }
+        val manifest = out.use { writeSnapshot(it, db.withTransaction { rows() }) }
         val input = resolver.openInputStream(uri) ?: throw BackupException("Couldn't reopen the backup to verify it")
-        if (BackupFormat.verify(input) != manifest) throw BackupException("The written backup couldn't be verified")
-        return manifest
+        val job = coroutineContext
+        if (input.use { BackupFormat.verify(it) { job.ensureActive() } } != manifest) {
+            throw BackupException("The written backup couldn't be verified")
+        }
+        manifest
     }
 
     // ------------------------------------------------------------------ restore
@@ -112,8 +144,17 @@ class BackupManager private constructor(private val context: Context) {
                 }
                 // Defer cancellation through the commit and settings update so leaving the screen can't interrupt them.
                 withContext(NonCancellable) {
-                    val oldPaths = db.withTransaction {
-                        safetyCopy()
+                    var oldPaths: List<String>? = null
+                    var attempt = 0
+                    while (oldPaths == null) {
+                        if (++attempt > 3) throw BackupException("Your data kept changing. Try the restore again.")
+                        // The undo copy is written without blocking the app; replace only if nothing changed since.
+                        val (copied, copy) = safetyCopy()
+                        oldPaths = db.withTransaction {
+                        if (rows() != copied) {
+                            copy.delete()
+                            return@withTransaction null
+                        }
                         val attachments = presentAttachments.map { a -> a.copy(fileName = promote(a.relativePath)) }
                         val ideas = data.ideas.map { idea ->
                             val name = idea.audioFile
@@ -132,8 +173,10 @@ class BackupManager private constructor(private val context: Context) {
                         db.ideaDao().insertAll(ideas)
                         db.attachmentDao().insertAll(attachments)
                         retired
+                        }
                     }
-                    oldPaths.filter(BackupFormat::isSafePath).forEach { File(files, it).delete() }
+                    pruneSafetyCopies()
+                    oldPaths.orEmpty().filter(BackupFormat::isSafePath).forEach { MediaFiles.delete(File(files, it)) }
                     val settingsRestored = restoreSettings(data.prefs)
                     TaskRepository.get(context).onChanged()
                     RestoreResult(manifest, missing, settingsRestored)
@@ -188,14 +231,46 @@ class BackupManager private constructor(private val context: Context) {
         operations.withLock { staging.deleteRecursively() }
     }
 
-    private suspend fun safetyCopy() {
+    private suspend fun safetyCopy(): Pair<Rows, File> = MediaFiles.keepWhile {
         val dir = File(files, "backups").apply { mkdirs() }
         val draft = File(staging, "before-restore.tmp")
-        val manifest = draft.outputStream().use { writeSnapshot(it) }
-        if (BackupFormat.verify(draft.inputStream()) != manifest ||
-            !draft.renameTo(File(dir, "before-restore-${stamp()}-${UUID.randomUUID()}.zip"))
-        ) throw BackupException("Couldn't save and verify the undo backup")
-        dir.listFiles { f -> f.name.startsWith("before-restore-") }?.sortedByDescending { it.name }?.drop(SAFETY_KEEP)?.forEach { it.delete() }
+        val rows = db.withTransaction { rows() }
+        val manifest = draft.outputStream().use { writeSnapshot(it, rows) }
+        val copy = File(dir, "before-restore-${stamp()}-${UUID.randomUUID()}.zip")
+        if (draft.inputStream().use { BackupFormat.verify(it) } != manifest || !draft.renameTo(copy)) {
+            throw BackupException("Couldn't save and verify the undo backup")
+        }
+        rows to copy
+    }
+
+    private fun pruneSafetyCopies() {
+        File(files, "backups").listFiles { f -> f.name.startsWith("before-restore-") }
+            ?.sortedByDescending { it.name }?.drop(SAFETY_KEEP)?.forEach { it.delete() }
+    }
+
+    // ------------------------------------------------------------------ restore in the background
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val restoring = MutableStateFlow<RestoreState>(RestoreState.Idle)
+    val restoreState: StateFlow<RestoreState> = restoring
+
+    /** Restores independently of the calling screen, so rotating or leaving it changes nothing. */
+    fun startRestore(uri: Uri) {
+        if (!restoring.compareAndSet(RestoreState.Idle, RestoreState.Running)) return
+        appScope.launch {
+            restoring.value = try {
+                RestoreState.Done(restore(uri))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                RestoreState.Failed(failureMessage(e))
+            }
+        }
+    }
+
+    /** The screen has shown the outcome. */
+    fun restoreShown() {
+        if (restoring.value != RestoreState.Running) restoring.value = RestoreState.Idle
     }
 
     /** The newest automatic safety copy, made just before the last restore. */
@@ -215,6 +290,16 @@ class BackupManager private constructor(private val context: Context) {
         BackupWorker.schedule(context, tree != null)
     }
 
+    /**
+     * Android may refuse to let a background job run for long, so a large backup can be cut off.
+     * Call while the app is on screen: if the daily backup is overdue, it runs now.
+     */
+    fun catchUpAutoBackup(now: Long = System.currentTimeMillis()) {
+        if (BackupSettings.folder(context) != null && now - BackupSettings.lastAuto(context) > OVERDUE_MILLIS) {
+            BackupWorker.runNow(context)
+        }
+    }
+
     /** One automatic backup into the chosen folder, keeping the newest [AUTO_KEEP]. */
     suspend fun autoBackup(): Boolean = withContext(Dispatchers.IO) { operations.withLock { writeAutoBackup() } }
 
@@ -222,19 +307,26 @@ class BackupManager private constructor(private val context: Context) {
         val tree = BackupSettings.folder(context) ?: return true
         return try {
             val resolver = context.contentResolver
+            // Left over from a run that was killed: it is incomplete and must not count towards the kept copies.
+            BackupSettings.unfinished(context)?.let { runCatching { DocumentsContract.deleteDocument(resolver, it) } }
+            BackupSettings.setUnfinished(context, null)
             val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
             val doc = DocumentsContract.createDocument(resolver, parent, "application/zip", "$AUTO_PREFIX${stamp()}.zip")
                 ?: throw BackupException("Couldn't write to the backup folder")
+            BackupSettings.setUnfinished(context, doc)
             try {
                 writeVerified(doc)
             } catch (e: Exception) {
                 runCatching { DocumentsContract.deleteDocument(resolver, doc) }
+                BackupSettings.setUnfinished(context, null)
                 throw e
             }
+            BackupSettings.setUnfinished(context, null)
             prune(tree)
             BackupSettings.setAutoResult(context, System.currentTimeMillis(), null)
             true
         } catch (e: CancellationException) {
+            BackupSettings.setAutoResult(context, BackupSettings.lastAuto(context), "Backup was interrupted. It runs again when you open the app.")
             throw e
         } catch (e: SecurityException) {
             BackupSettings.setAutoResult(context, BackupSettings.lastAuto(context), "Lost access to the backup folder. Choose it again.")
@@ -263,6 +355,10 @@ class BackupManager private constructor(private val context: Context) {
     companion object {
         const val AUTO_KEEP = 7
         private const val SAFETY_KEEP = 3
+        private const val OVERDUE_MILLIS = 24 * 3600_000L
+
+        fun failureMessage(e: Exception): String =
+            (e as? BackupException)?.message ?: "Something went wrong: ${e.message ?: e.javaClass.simpleName}"
         private const val AUTO_PREFIX = "todo-backup-"
 
         private fun stamp(): String = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss-SSS"))

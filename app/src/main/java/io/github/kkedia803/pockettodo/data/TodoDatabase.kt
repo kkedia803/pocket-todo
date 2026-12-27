@@ -4,7 +4,16 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.TypeConverter
+import androidx.room.TypeConverters
 
+/** Repeats are kept as their short text code. */
+class Converters {
+    @TypeConverter fun repeatToText(repeat: Recurrence): String = repeat.code
+    @TypeConverter fun textToRepeat(code: String): Recurrence = Recurrence.parse(code)
+}
+
+@TypeConverters(Converters::class)
 @Database(entities = [Task::class, Idea::class, Attachment::class], version = 1, exportSchema = true)
 abstract class TodoDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
