@@ -1,5 +1,7 @@
 package io.github.kkedia803.pockettodo.screens
 
+import io.github.kkedia803.pockettodo.ui.SettingsScreen
+import io.github.kkedia803.pockettodo.ui.Page
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -121,14 +123,14 @@ class V7ScreenshotTest {
     }
 
     @Test fun backupSettings() = paparazzi.snapshot {
-        WithRegistry {
-            TodoTheme {
-                Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding().verticalScroll(rememberScrollState())) {
-                    HistorySettings()
-                    BackupSettingsSection(manualBackups = flowOf(emptyList()))
-                    AboutFooter()
-                }
-            }
-        }
+        WithRegistry { TodoTheme { Page("Backup and restore", onBack = {}) { BackupSettingsSection(manualBackups = flowOf(emptyList())) } } }
+    }
+
+    @Test fun settingsOverview() = paparazzi.snapshot {
+        TodoTheme { SettingsScreen(onBack = {}, simple = false, onSimple = {}) }
+    }
+
+    @Test fun historySettings() = paparazzi.snapshot {
+        TodoTheme { Page("History and data", onBack = {}) { HistorySettings(); AboutFooter() } }
     }
 }

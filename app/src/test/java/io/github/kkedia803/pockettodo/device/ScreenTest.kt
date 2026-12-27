@@ -1,5 +1,8 @@
 package io.github.kkedia803.pockettodo.device
 
+import io.github.kkedia803.pockettodo.data.AppSettings
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onNodeWithContentDescription
 import io.github.kkedia803.pockettodo.ui.Welcome
 import org.junit.Before
 import android.app.Activity
@@ -34,12 +37,15 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.time.LocalDate
 
 /** Real activities: rotation must keep drafts, and the task circle must be readable. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h2000dp")
+// Real text measurement: with the stand-in one, taps in the home header never land.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ScreenTest {
     private val compose = createEmptyComposeRule()
 
@@ -93,7 +99,7 @@ class ScreenTest {
 
     @Test fun unsentIdeaSurvivesRecreation() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            compose.onNodeWithText("Ideas").performClick()
+            compose.onNodeWithContentDescription("Ideas").performClick()
             compose.onNode(hasSetTextAction()).performTextInput("Solar powered kettle")
             scenario.recreate()
             compose.onNodeWithText("Solar powered kettle").assertExists()
@@ -151,14 +157,47 @@ class ScreenTest {
 
     @Test fun theBottomBarReachesEveryDestinationAndKeepsAnIdeaDraft() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.onNodeWithText("Ideas").performClick()
+            compose.onNodeWithContentDescription("Ideas").performClick()
             compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Solar powered kettle")
-            compose.onNodeWithText("Calendar").performClick()
+            compose.onNodeWithContentDescription("Calendar").performClick()
             compose.onNodeWithText("best streak").assertExists()
-            compose.onNodeWithText("Settings").performClick()
+            compose.onNodeWithContentDescription("Today").performClick()
+            compose.onNodeWithContentDescription("Settings").performClick()
+            compose.onNodeWithText("Appearance").performClick()
             compose.onNodeWithText("Add widget to home screen").assertExists()
-            compose.onNodeWithText("Ideas").performClick()
+            compose.onNodeWithContentDescription("Back").performClick()
+            compose.onNodeWithContentDescription("Back").performClick()
+            compose.onNodeWithContentDescription("Ideas").performClick()
             compose.onNodeWithText("Solar powered kettle").assertExists()
+        }
+    }
+
+    @Test fun theSimpleListChoiceIsRemembered() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.onNodeWithContentDescription("Settings").performClick()
+            compose.onNodeWithText("Simple").performClick()
+            compose.onNodeWithText("Simple").assertIsSelected()
+            scenario.recreate()
+            compose.onNodeWithText("Simple").assertIsSelected()
+        }
+        assertEquals(true, AppSettings.simpleList(app))
+    }
+
+    @Test fun tappingADayShowsItsTasks() {
+        val today = LocalDate.now()
+        // A day of this week that isn't today: later if there is one, else the day before.
+        val other = if (today.dayOfWeek == java.time.DayOfWeek.SUNDAY) today.minusDays(1) else today.plusDays(1)
+        val repo = TaskRepository.get(app)
+        runBlocking {
+            repo.add("Today only", today)
+            val id = repo.add("The other day", maxOf(other, today))
+            if (other < today) repo.markDoneYesterday(id)
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("Today only").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithContentDescription(other.format(java.time.format.DateTimeFormatter.ofPattern("EEE, d MMM"))).performClick()
+            compose.onNodeWithText("The other day").assertExists()
+            compose.onNodeWithText("Today only").assertDoesNotExist()
         }
     }
 }

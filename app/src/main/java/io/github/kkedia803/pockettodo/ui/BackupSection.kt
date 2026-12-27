@@ -1,6 +1,15 @@
 package io.github.kkedia803.pockettodo.ui
 
 import android.app.Activity
+import io.github.kkedia803.pockettodo.ui.theme.AppIcons
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.text.format.DateFormat
@@ -25,7 +34,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,27 +59,44 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Settings → History: how long completed tasks are kept. */
+/** Settings → History and data: how long completed tasks are kept, and the space files take. */
 @Composable
 internal fun HistorySettings() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var keep by remember { mutableStateOf(AppSettings.keepCompletedDays(context)) }
-    var menu by remember { mutableStateOf(false) }
-    var confirm by remember { mutableStateOf<Int?>(null) }
-    SectionHeader("History")
-    Box {
-        SettingValue("Keep completed tasks", "Shown in the Calendar tab", AppSettings.keepLabel(keep)) { menu = true }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+    var confirm by rememberSaveable { mutableStateOf<Int?>(null) }
+    var usage by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(Unit) { usage = MediaRepository.get(context).usage().total }
+
+    GroupCard {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp)) {
+            Text("Keep completed tasks", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("Shown in the Calendar tab", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Column(Modifier.selectableGroup()) {
             AppSettings.keepOptions.forEach { o ->
-                DropdownMenuItem(text = { Text(AppSettings.keepLabel(o)) }, onClick = {
-                    menu = false
+                val choose = {
                     // Shortening deletes old history, so ask first.
-                    if (o != null && (keep == null || o < keep!!)) confirm = o
+                    val current = keep
+                    if (o != null && (current == null || o < current)) confirm = o
                     else { keep = o; AppSettings.setKeepCompletedDays(context, o) }
-                })
+                }
+                Row(
+                    Modifier.fillMaxWidth().selectable(selected = keep == o, role = Role.RadioButton, onClick = choose)
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(AppSettings.keepLabel(o), fontSize = 15.sp, fontWeight = if (keep == o) FontWeight.Bold else FontWeight.Medium,
+                        modifier = Modifier.weight(1f))
+                    RadioButton(selected = keep == o, onClick = null)
+                }
             }
         }
+    }
+    GroupLabel("Storage")
+    GroupCard {
+        ActionRow(AppIcons.Attach, "Attachments and voice notes", "Stored inside the app, included in backups", usage?.let(::formatSize) ?: "")
     }
     confirm?.let { days ->
         AlertDialog(
@@ -103,9 +128,6 @@ internal fun BackupSettingsSection(manualBackups: Flow<List<WorkInfo>>? = null) 
     var pendingRestore by remember { mutableStateOf<Pair<Uri, BackupManifest>?>(null) }
     var folder by remember { mutableStateOf(BackupSettings.folder(context)) }
     var folderMenu by remember { mutableStateOf(false) }
-    var refresh by remember { mutableIntStateOf(0) }
-    var usage by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(refresh) { usage = MediaRepository.get(context).usage().total }
 
     fun toast(s: String) = Toast.makeText(context, s, Toast.LENGTH_LONG).show()
     fun fail(e: Exception) = toast(BackupManager.failureMessage(e))
@@ -113,7 +135,6 @@ internal fun BackupSettingsSection(manualBackups: Flow<List<WorkInfo>>? = null) 
     LaunchedEffect(manual, waitingFor) {
         val done = manual.firstOrNull { it.id.toString() == waitingFor && it.state.isFinished } ?: return@LaunchedEffect
         waitingFor = null
-        refresh++
         toast(BackupWorker.outcome(done))
     }
     LaunchedEffect(restore) {
@@ -153,43 +174,48 @@ internal fun BackupSettingsSection(manualBackups: Flow<List<WorkInfo>>? = null) 
         } catch (e: Exception) { fail(e) }
     }
 
-    SectionHeader("Backup")
-    SettingValue("Back up now", "Tasks, history, ideas, attachments and settings in one file. Choose Drive to keep it off the phone.", "") {
-        create.launch(BackupManager.suggestedName())
+    val chooseFolder = { tree.launch(null) }
+    if (folder == null) {
+        WarningCard("Automatic backup is off", "If this phone is lost or reset, your tasks go with it.", "Choose a folder", chooseFolder)
     }
-    SettingDivider()
-    Box {
-        val last = BackupSettings.lastAuto(context).takeIf { it > 0 }
-        val error = BackupSettings.lastError(context)
-        val subtitle = when {
-            folder == null -> "Keeps the last ${BackupManager.AUTO_KEEP} days in a folder you choose"
-            error != null -> error
-            last != null -> "Last backup ${whenText(context, last)}"
-            else -> "Daily, keeps the last ${BackupManager.AUTO_KEEP}"
+    GroupCard {
+        ActionRow(AppIcons.Backup, "Back up now", "Tasks, history, ideas, files and settings in one file. Choose Drive to keep it off the phone.") {
+            create.launch(BackupManager.suggestedName())
         }
-        SettingValue("Automatic daily backup", subtitle, folder?.let(::folderName) ?: "Off") {
-            if (folder == null) tree.launch(null) else folderMenu = true
-        }
-        DropdownMenu(expanded = folderMenu, onDismissRequest = { folderMenu = false }) {
-            DropdownMenuItem(text = { Text("Back up now") }, onClick = { folderMenu = false; BackupWorker.runNow(context); toast("Backing up…") })
-            DropdownMenuItem(text = { Text("Change folder") }, onClick = { folderMenu = false; tree.launch(folder) })
-            DropdownMenuItem(text = { Text("Turn off") }, onClick = { folderMenu = false; backup.setAutoFolder(null); folder = null })
-        }
-    }
-    SettingDivider()
-    SettingValue("Restore from backup", "Replaces what's in the app now", "") {
-        open.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
-    }
-    backup.lastSafetyCopy()?.let { copy ->
-        SettingDivider()
-        SettingValue("Undo last restore", "Go back to the data you had before restoring", "") {
-            scope.launch {
-                try { pendingRestore = Uri.fromFile(copy) to backup.inspect(Uri.fromFile(copy)) } catch (e: Exception) { fail(e) }
+        CardDivider()
+        Box {
+            val last = BackupSettings.lastAuto(context).takeIf { it > 0 }
+            val error = BackupSettings.lastError(context)
+            val subtitle = when {
+                folder == null -> "Keeps the last ${BackupManager.AUTO_KEEP} days in a folder you choose"
+                error != null -> error
+                last != null -> "Last backup ${whenText(context, last)}"
+                else -> "Daily, keeps the last ${BackupManager.AUTO_KEEP}"
+            }
+            ActionRow(AppIcons.History, "Automatic daily backup", subtitle, folder?.let(::folderName) ?: "Off") {
+                if (folder == null) chooseFolder() else folderMenu = true
+            }
+            DropdownMenu(expanded = folderMenu, onDismissRequest = { folderMenu = false }) {
+                DropdownMenuItem(text = { Text("Back up now") }, onClick = { folderMenu = false; BackupWorker.runNow(context); toast("Backing up…") })
+                DropdownMenuItem(text = { Text("Change folder") }, onClick = { folderMenu = false; tree.launch(folder) })
+                DropdownMenuItem(text = { Text("Turn off") }, onClick = { folderMenu = false; backup.setAutoFolder(null); folder = null })
             }
         }
     }
-    SettingDivider()
-    SettingValue("Attachments and voice notes", "Stored inside the app, included in backups", usage?.let(::formatSize) ?: "") {}
+    GroupLabel("Restore")
+    GroupCard {
+        ActionRow(AppIcons.File, "Restore from backup", "Replaces what's in the app now") {
+            open.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+        }
+        backup.lastSafetyCopy()?.let { copy ->
+            CardDivider()
+            ActionRow(AppIcons.History, "Undo last restore", "Go back to the data you had before restoring") {
+                scope.launch {
+                    try { pendingRestore = Uri.fromFile(copy) to backup.inspect(Uri.fromFile(copy)) } catch (e: Exception) { fail(e) }
+                }
+            }
+        }
+    }
 
     pendingRestore?.let { (uri, m) ->
         AlertDialog(
