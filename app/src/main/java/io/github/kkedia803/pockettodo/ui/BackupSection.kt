@@ -61,7 +61,7 @@ internal fun HistorySettings() {
     var confirm by remember { mutableStateOf<Int?>(null) }
     SectionHeader("History")
     Box {
-        SettingValue("Keep completed tasks", "Shown in History and its calendar", AppSettings.keepLabel(keep)) { menu = true }
+        SettingValue("Keep completed tasks", "Shown in the Calendar tab", AppSettings.keepLabel(keep)) { menu = true }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             AppSettings.keepOptions.forEach { o ->
                 DropdownMenuItem(text = { Text(AppSettings.keepLabel(o)) }, onClick = {

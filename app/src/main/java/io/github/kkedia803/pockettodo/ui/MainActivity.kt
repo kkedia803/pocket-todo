@@ -1,5 +1,12 @@
 package io.github.kkedia803.pockettodo.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.PaddingValues
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -16,15 +23,9 @@ import io.github.kkedia803.pockettodo.R
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
@@ -48,7 +49,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
@@ -59,7 +59,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -92,10 +91,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -156,31 +153,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { HOME, SETTINGS, HISTORY }
-
 @Composable
 private fun AppRoot() {
-    var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
-    BackHandler(enabled = screen != Screen.HOME) { screen = Screen.HOME }
-    // Keeps each screen's saveable state (an unsent idea, the open tab) while another is showing.
-    val screenState = rememberSaveableStateHolder()
-    AnimatedContent(
-        targetState = screen,
-        transitionSpec = {
-            if (targetState != Screen.HOME) (slideInHorizontally { it / 4 } + fadeIn()) togetherWith (slideOutHorizontally { -it / 8 } + fadeOut())
-            else (slideInHorizontally { -it / 8 } + fadeIn()) togetherWith (slideOutHorizontally { it / 4 } + fadeOut())
-        },
-        label = "screen",
-    ) { s ->
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-            screenState.SaveableStateProvider(s) {
-                when (s) {
-                    Screen.HOME -> HomeScreen(onSettings = { screen = Screen.SETTINGS }, onCompleted = { screen = Screen.HISTORY })
-                    Screen.SETTINGS -> SettingsScreen(onBack = { screen = Screen.HOME })
-                    Screen.HISTORY -> HistoryScreen(onBack = { screen = Screen.HOME })
-                }
-            }
-        }
+    val context = LocalContext.current
+    var welcomed by rememberSaveable { mutableStateOf(Welcome.seen(context)) }
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        if (welcomed) HomeScreen() else WelcomeScreen(onDone = { Welcome.markSeen(context); welcomed = true })
     }
 }
 
@@ -191,19 +169,18 @@ class HomeActions(
     val open: (Long) -> Unit = {},
     val add: () -> Unit = {},
     val clearCompleted: () -> Unit = {},
-    val pinWidget: () -> Unit = {},
     val openNotificationSettings: () -> Unit = {},
-    val settings: () -> Unit = {},
-    val completed: () -> Unit = {},
 )
 
-private val tabTitles = listOf("Today", "Upcoming", "Someday", "Ideas")
+private val tabTitles = listOf("Today", "Upcoming", "Someday", "Ideas", "Calendar", "Settings")
 private const val IDEAS_TAB = 3
+private const val CALENDAR_TAB = 4
+private const val SETTINGS_TAB = 5
 
 // ============================================================================= home
 
 @Composable
-private fun HomeScreen(onSettings: () -> Unit, onCompleted: () -> Unit) {
+private fun HomeScreen() {
     val context = LocalContext.current
     val repo = remember { TaskRepository.get(context) }
     val scope = rememberCoroutineScope()
@@ -228,8 +205,6 @@ private fun HomeScreen(onSettings: () -> Unit, onCompleted: () -> Unit) {
             audioFile = { idea -> ideaRepo.audioFile(idea) },
         )
     }
-    val askNotifications = rememberNotificationPermission()
-    LaunchedEffect(Unit) { askNotifications() }
     val actions = remember {
         HomeActions(
             toggle = { id -> scope.launch { repo.toggleDone(id) } },
@@ -237,15 +212,14 @@ private fun HomeScreen(onSettings: () -> Unit, onCompleted: () -> Unit) {
             open = { id -> openTask(context, id) },
             add = { context.startActivity(Intent(context, TaskEditorActivity::class.java)) },
             clearCompleted = { scope.launch { repo.clearCompleted() } },
-            pinWidget = { requestPinWidget(context) },
             openNotificationSettings = { openNotificationSettings(context) },
-            settings = onSettings,
-            completed = onCompleted,
         )
     }
     CalmHome(
         all, notificationsOff = !Notifier.canPost(context), actions = actions, ideas = ideas, ideaActions = ideaActions,
         ideaMedia = ideaMedia, taskMediaCounts = taskMediaCounts,
+        calendar = { HistoryScreen() },
+        settings = { SettingsScreen() },
     )
 }
 
@@ -262,6 +236,8 @@ fun CalmHome(
     ideaMedia: Map<Long, List<Attachment>> = emptyMap(),
     taskMediaCounts: Map<Long, Int> = emptyMap(),
     clock: Clock = Clock.systemDefaultZone(),
+    calendar: @Composable () -> Unit = {},
+    settings: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
@@ -292,37 +268,30 @@ fun CalmHome(
     }
     val ideasTab = tab == IDEAS_TAB
 
+    BackHandler(enabled = tab != 0) { tab = 0 }
+    // Keeps each destination's saveable state (an unsent idea, the picked day) while another is showing.
+    val saved = rememberSaveableStateHolder()
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = if (ideasTab) ideaActions.record else actions.add,
-                icon = { Icon(if (ideasTab) AppIcons.Mic else Icons.Filled.Add, contentDescription = null) },
-                text = { Text(if (ideasTab) "Record" else "New task", fontWeight = FontWeight.SemiBold) },
-                shape = RoundedCornerShape(16.dp),
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            )
-        },
         bottomBar = {
-            NavigationBar {
-                val icons = listOf(Icons.AutoMirrored.Filled.List, Icons.Filled.DateRange, AppIcons.Moon, AppIcons.Lightbulb)
-                tabTitles.forEachIndexed { i, title ->
-                    NavigationBarItem(
-                        selected = tab == i,
-                        onClick = { tab = i },
-                        icon = { Icon(icons[i], contentDescription = null) },
-                        label = { Text(title, fontSize = 12.sp) },
-                    )
-                }
-            }
+            BottomBar(tab, onTab = { tab = it }, onCentre = if (ideasTab) ideaActions.record else actions.add)
         },
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
+        if (tab == CALENDAR_TAB || tab == SETTINGS_TAB) {
+            val bottom = PaddingValues(bottom = padding.calculateBottomPadding())
+            Box(Modifier.fillMaxSize().padding(bottom).consumeWindowInsets(bottom)) {
+                saved.SaveableStateProvider(tab) { if (tab == CALENDAR_TAB) calendar() else settings() }
+            }
+            return@Scaffold
+        }
+        saved.SaveableStateProvider("tasks") {
+        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 24.dp)) {
             item(key = "header") {
                 Header(
                     tab = tab, today = today, open = open.size, done = doneToday.size, upcoming = upcoming.size, parked = someday.size,
-                    firstTimed = open.filter { it.dueMinutes != null }.minByOrNull { it.dueMinutes!! }, use24h = use24h, actions = actions,
+                    firstTimed = open.filter { it.dueMinutes != null }.minByOrNull { it.dueMinutes!! }, use24h = use24h,
+                    onTab = { tab = it },
                 )
             }
             if (notificationsOff) {
@@ -357,7 +326,7 @@ fun CalmHome(
                                 onOpen = { actions.open(r.id) },
                             )
                         }
-                        is CompletedHeader -> CompletedRow(r, onToggle = { showDone = !showDone }, onAll = actions.completed, anyCompleted = anyCompleted)
+                        is CompletedHeader -> CompletedRow(r, onToggle = { showDone = !showDone }, onAll = { tab = CALENDAR_TAB }, anyCompleted = anyCompleted)
                         is String -> Text(r, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
                             color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 6.dp))
                     }
@@ -370,45 +339,89 @@ fun CalmHome(
                 }
             }
         }
+        }
+    }
+}
+
+@Composable
+private fun BottomBar(tab: Int, onTab: (Int) -> Unit, onCentre: () -> Unit) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+        @Composable
+        fun RowScope.item(target: Int, label: String, icon: ImageVector, selected: Boolean = tab == target) {
+            NavigationBarItem(
+                selected = selected,
+                onClick = { onTab(target) },
+                icon = { Icon(icon, contentDescription = null) },
+                label = { Text(label, fontSize = 12.sp) },
+            )
+        }
+        item(0, "Today", Icons.AutoMirrored.Filled.List, selected = tab < IDEAS_TAB)
+        item(CALENDAR_TAB, "Calendar", Icons.Filled.DateRange)
+        Box(Modifier.weight(1f).align(Alignment.CenterVertically), contentAlignment = Alignment.Center) {
+            val ideas = tab == IDEAS_TAB
+            Box(
+                Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.primary)
+                    .clickable(onClick = onCentre, onClickLabel = if (ideas) "Record an idea" else "New task"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(if (ideas) AppIcons.Mic else Icons.Filled.Add, if (ideas) "Record an idea" else "New task",
+                    Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onPrimary)
+            }
+        }
+        item(IDEAS_TAB, "Ideas", AppIcons.Lightbulb)
+        item(SETTINGS_TAB, "Settings", AppIcons.Tune)
     }
 }
 
 @Composable
 private fun Header(
     tab: Int, today: LocalDate, open: Int, done: Int, upcoming: Int, parked: Int,
-    firstTimed: Task?, use24h: Boolean, actions: HomeActions,
+    firstTimed: Task?, use24h: Boolean, onTab: (Int) -> Unit,
 ) {
-    val subtitle = when (tab) {
-        0 -> buildList {
-            if (open > 0) add("$open left")
-            if (done > 0) add("$done done")
-            if (open > 0 && firstTimed != null) add("next at " + TaskLists.timeLabel(firstTimed.dueMinutes!!, use24h))
-        }.joinToString(" · ").ifEmpty { "Nothing planned yet" }
-        1 -> "$upcoming planned"
-        2 -> "$parked parked"
-        else -> null
+    val next = if (tab == 0 && open > 0 && firstTimed != null) "next at " + TaskLists.timeLabel(firstTimed.dueMinutes!!, use24h) else null
+    Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
+        Text(
+            today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),
+            fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(tabTitles[tab], fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp)
+        if (tab == 0 && open + done > 0) {
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                    Box(Modifier.fillMaxWidth(done.toFloat() / (open + done)).height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                }
+                Spacer(Modifier.width(12.dp))
+                Text("$done of ${open + done} done", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        val subtitle = when (tab) {
+            0 -> next ?: "Nothing planned yet".takeIf { open + done == 0 }
+            1 -> "$upcoming planned"
+            2 -> "$parked parked"
+            else -> null
+        }
+        if (subtitle != null) Text(subtitle, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+        if (tab < IDEAS_TAB) {
+            Row(
+                Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(4.dp).selectableGroup(),
+            ) {
+                listOf(if (open > 0) "Today · $open" else "Today", "Upcoming", "Someday").forEachIndexed { i, label ->
+                    val selected = tab == i
+                    Box(
+                        Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) MaterialTheme.colorScheme.surface else Color.Transparent)
+                            .selectable(selected = selected, role = Role.Tab, onClick = { onTab(i) }),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(label, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
     }
-    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.Top) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                today.format(DateTimeFormatter.ofPattern("EEEE, d MMM")).uppercase(),
-                fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(tabTitles[tab], fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)
-            if (subtitle != null) Text(subtitle, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
-        }
-        IconButton(onClick = actions.completed, modifier = Modifier.size(48.dp)) {
-            Icon(AppIcons.History, "History", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        IconButton(onClick = actions.pinWidget, modifier = Modifier.size(48.dp)) {
-            Icon(AppIcons.Widgets, "Add widget to home screen", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        IconButton(onClick = actions.settings, modifier = Modifier.size(48.dp)) {
-            Icon(AppIcons.Tune, "Settings", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(8.dp))
 }
 
 @Composable
@@ -425,7 +438,7 @@ private fun CompletedRow(header: CompletedHeader, onToggle: () -> Unit, onAll: (
                 Spacer(Modifier.width(8.dp))
                 Text("Completed · ${header.count}", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (anyCompleted) TextButton(onClick = onAll) { Text("History", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+            if (anyCompleted) TextButton(onClick = onAll) { Text("Calendar", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
         }
     }
 }
@@ -433,7 +446,7 @@ private fun CompletedRow(header: CompletedHeader, onToggle: () -> Unit, onAll: (
 @Composable
 private fun EmptyState(tab: Int, allDone: Boolean) {
     val (title, hint) = when (tab) {
-        0 -> if (allDone) "All done for today" to "Nice work. Enjoy the rest of the day." else "All clear" to "Tap New task to add one"
+        0 -> if (allDone) "All done for today" to "Nice work. Enjoy the rest of the day." else "All clear" to "Tap + to add one"
         1 -> "Nothing planned" to "Tasks you move to later show up here"
         else -> "No someday tasks" to "Park tasks here to get them off today"
     }
@@ -497,12 +510,7 @@ internal fun TaskRow(
     Row(
         // Solid, so the swipe action colour only shows where the row has moved away.
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).clickable(onClick = onOpen)
-            .semantics {
-                if (onTomorrow != null) {
-                    customActions = listOf(CustomAccessibilityAction("Move to tomorrow") { onTomorrow(); true })
-                }
-            }
-            .padding(end = 16.dp),
+            .padding(end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(56.dp).clip(CircleShape).taskCheckbox(task.title, task.priority, task.isDone, onToggle), contentAlignment = Alignment.Center) {
@@ -540,6 +548,12 @@ internal fun TaskRow(
                 }
             }
         }
+        if (onTomorrow != null) {
+            IconButton(onClick = onTomorrow) {
+                Text("»", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = "Move to tomorrow" })
+            }
+        }
     }
 }
 
@@ -553,7 +567,7 @@ internal fun Modifier.taskCheckbox(title: String, priority: Int, done: Boolean, 
 // ============================================================================= history
 
 @Composable
-private fun HistoryScreen(onBack: () -> Unit) {
+private fun HistoryScreen() {
     val context = LocalContext.current
     val repo = remember { TaskRepository.get(context) }
     val scope = rememberCoroutineScope()
@@ -561,7 +575,6 @@ private fun HistoryScreen(onBack: () -> Unit) {
     HistoryContent(
         all,
         HistoryActions(
-            back = onBack,
             reopen = { id -> scope.launch { repo.toggleDone(id) } },
             open = { id -> openTask(context, id) },
             clearAll = { scope.launch { repo.clearCompleted() } },
@@ -572,7 +585,7 @@ private fun HistoryScreen(onBack: () -> Unit) {
 // ============================================================================= settings
 
 @Composable
-private fun SettingsScreen(onBack: () -> Unit) {
+private fun SettingsScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val use24h = remember { DateFormat.is24HourFormat(context) }
@@ -586,10 +599,8 @@ private fun SettingsScreen(onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(bottom = 24.dp)) {
-        Row(Modifier.padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-            Text("Settings", fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
-        }
+        Text("Settings", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp,
+            modifier = Modifier.padding(start = 20.dp, top = 16.dp))
 
         SectionHeader("Widget")
         SettingValue("Add widget to home screen", "Or long-press the home screen → Widgets → Pocket Todo", "") { requestPinWidget(context) }
@@ -658,7 +669,7 @@ private fun TimeDialog(which: String, initial: Int, use24h: Boolean, onDismiss: 
 @Composable
 internal fun AboutFooter() {
     Column(Modifier.fillMaxWidth().padding(top = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(56.dp).background(Color(0xFF4F46B8), CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(56.dp).background(Color(0xFF0F6B5C), CircleShape), contentAlignment = Alignment.Center) {
             Icon(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, tint = Color.White, modifier = Modifier.size(84.dp))
         }
         Spacer(Modifier.height(10.dp))
