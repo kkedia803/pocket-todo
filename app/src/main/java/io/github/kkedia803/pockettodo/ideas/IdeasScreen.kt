@@ -125,28 +125,34 @@ fun IdeasContent(
         } else {
             IdeaLists.byDay(ideas, today, zone).forEach { (label, dayIdeas) ->
                 GroupLabel(label.lowercase().replaceFirstChar { it.uppercase() })
-                GroupCard(Modifier.animateContentSize()) {
-                    Column(Modifier.padding(horizontal = 12.dp)) {
-                        dayIdeas.forEachIndexed { i, idea ->
-                            key(idea.id) {
-                                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
-                                IdeaRow(idea, player, actions, attachments[idea.id].orEmpty()) { editingId = idea.id }
-                            }
-                        }
-                    }
-                }
+                IdeaCard(dayIdeas, player, actions, attachments, onEdit = { editingId = it.id })
             }
             Text("${ideas.size} idea" + (if (ideas.size == 1) "" else "s") + " · only on this phone",
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 26.dp, top = 8.dp))
         }
     }
-    editing?.let { idea ->
-        EditIdeaDialog(
-            idea, player, actions, attachments[idea.id].orEmpty(),
-            onDismiss = { editingId = null },
-            onSave = { actions.update(idea.id, it); editingId = null },
-            onDelete = { if (player.playingId == idea.id) player.stop(); actions.delete(idea); editingId = null },
-        )
+    editing?.let { idea -> IdeaEditor(idea, player, actions, attachments[idea.id].orEmpty()) { editingId = null } }
+}
+
+/** Ideas in one card. [day] adds a date to each row's time, for where no heading says it. */
+@Composable
+internal fun IdeaCard(
+    ideas: List<Idea>,
+    player: IdeaPlayer,
+    actions: IdeaActions,
+    attachments: Map<Long, List<Attachment>>,
+    onEdit: (Idea) -> Unit,
+    day: (Idea) -> String? = { null },
+) {
+    GroupCard(Modifier.animateContentSize()) {
+        Column(Modifier.padding(horizontal = 12.dp)) {
+            ideas.forEachIndexed { i, idea ->
+                key(idea.id) {
+                    if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                    IdeaRow(idea, player, actions, attachments[idea.id].orEmpty(), day(idea)) { onEdit(idea) }
+                }
+            }
+        }
     }
 }
 
@@ -198,12 +204,13 @@ private fun Composer(player: IdeaPlayer, actions: IdeaActions) {
 }
 
 @Composable
-private fun IdeaRow(idea: Idea, player: IdeaPlayer, actions: IdeaActions, media: List<Attachment>, onEdit: () -> Unit) {
+private fun IdeaRow(idea: Idea, player: IdeaPlayer, actions: IdeaActions, media: List<Attachment>, day: String?, onEdit: () -> Unit) {
     val context = LocalContext.current
     val time = remember(idea.createdAt) {
         Instant.ofEpochMilli(idea.createdAt).atZone(ZoneId.systemDefault()).toLocalTime()
             .format(DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a"))
     }
+    val stamp = listOfNotNull(day, time).joinToString(" · ")
     Row(Modifier.fillMaxWidth().clickable(onClick = onEdit).padding(horizontal = 4.dp, vertical = 14.dp), verticalAlignment = Alignment.Top) {
         if (idea.isVoice) {
             val playing = player.playingId == idea.id
@@ -226,7 +233,7 @@ private fun IdeaRow(idea: Idea, player: IdeaPlayer, actions: IdeaActions, media:
                         fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.weight(1f))
-                    Text(time, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stamp, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (idea.text.isNotBlank()) {
                     Spacer(Modifier.height(6.dp))
@@ -241,7 +248,7 @@ private fun IdeaRow(idea: Idea, player: IdeaPlayer, actions: IdeaActions, media:
                     Spacer(Modifier.height(4.dp))
                 }
                 IdeaMedia(media, player, actions, bottom = 6.dp)
-                Text(time, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stamp, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -270,21 +277,14 @@ private fun Waveform(seed: Long, progress: Float) {
     }
 }
 
+/** The dialog for one idea: change its text and attachments, or delete it. */
 @Composable
-private fun EditIdeaDialog(
-    idea: Idea,
-    player: IdeaPlayer,
-    actions: IdeaActions,
-    media: List<Attachment>,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit,
-    onDelete: () -> Unit,
-) {
+internal fun IdeaEditor(idea: Idea, player: IdeaPlayer, actions: IdeaActions, media: List<Attachment>, onClose: () -> Unit) {
     val picker = rememberMediaPicker { actions.attach(idea.id, it) }
     var text by rememberSaveable(idea.id) { mutableStateOf(idea.text) }
     var confirmDelete by remember { mutableStateOf(false) }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = onClose,
         title = { Text(if (idea.isVoice) "Voice idea · ${IdeaLists.duration(idea.durationMs)}" else "Idea") },
         text = {
             Column {
@@ -302,13 +302,18 @@ private fun EditIdeaDialog(
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(text) }) { Text("Save") } },
+        confirmButton = { TextButton(onClick = { actions.update(idea.id, text); onClose() }) { Text("Save") } },
         dismissButton = {
             Row {
-                TextButton(onClick = { if (confirmDelete) onDelete() else confirmDelete = true }) {
+                TextButton(onClick = {
+                    if (!confirmDelete) { confirmDelete = true; return@TextButton }
+                    if (player.playingId == idea.id) player.stop()
+                    actions.delete(idea)
+                    onClose()
+                }) {
                     Text(if (confirmDelete) "Tap again to delete" else "Delete", color = MaterialTheme.colorScheme.error)
                 }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onClose) { Text("Cancel") }
             }
         },
     )

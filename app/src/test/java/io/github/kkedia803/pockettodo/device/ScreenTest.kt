@@ -2,6 +2,7 @@ package io.github.kkedia803.pockettodo.device
 
 import io.github.kkedia803.pockettodo.data.AppSettings
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.onNodeWithContentDescription
 import io.github.kkedia803.pockettodo.ui.Welcome
 import org.junit.Before
@@ -28,11 +29,14 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import io.github.kkedia803.pockettodo.data.Priority
+import io.github.kkedia803.pockettodo.data.IdeaRepository
 import io.github.kkedia803.pockettodo.data.TaskRepository
 import io.github.kkedia803.pockettodo.ui.MainActivity
 import io.github.kkedia803.pockettodo.ui.TaskEditorActivity
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.robolectric.shadows.ShadowDialog
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -231,6 +235,90 @@ class ScreenTest {
         val share = Intent(app, ShareActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Note")
         ActivityScenario.launch<ShareActivity>(share).use { scenario ->
             scenario.onActivity { assertEquals(Configuration.UI_MODE_NIGHT_YES, night(it)) }
+        }
+    }
+
+    private fun searchFor(text: String) = compose.onNode(hasSetTextAction()).performTextInput(text)
+
+    private fun waitForText(text: String) =
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test fun searchFindsTasksAndIdeasAsYouType() {
+        runBlocking {
+            val repo = TaskRepository.get(app)
+            repo.add("Call the bank about card", LocalDate.now())
+            repo.add("Buy groceries", LocalDate.now())
+            repo.add("Compare bank cards", null)
+            repo.toggleDone(repo.add("Old bank card", LocalDate.now()))
+            IdeaRepository.get(app).addText("A card for the bank holiday")
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithContentDescription("Search").performClick()
+            compose.onNode(hasSetTextAction()).assertIsFocused()
+            compose.onNodeWithText("Search tasks and ideas").assertExists()
+            searchFor("bank card")
+            waitForText("Call the bank about card")
+            waitForText("A card for the bank holiday")
+            listOf("Open", "Done", "Ideas", "Compare bank cards", "Old bank card").forEach { compose.onNodeWithText(it).assertExists() }
+            compose.onNodeWithText("Buy groceries").assertDoesNotExist()
+            searchFor(" zebra")
+            compose.onNodeWithText("Nothing found").assertExists()
+            compose.onNodeWithText("Call the bank about card").assertDoesNotExist()
+        }
+    }
+
+    @Test fun theSearchSurvivesRecreationAndBackGoesHome() {
+        runBlocking { TaskRepository.get(app).add("Water the plants", LocalDate.now()) }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.onNodeWithContentDescription("Search").performClick()
+            searchFor("plants")
+            waitForText("Water the plants")
+            scenario.recreate()
+            compose.onNodeWithText("plants").assertExists()
+            waitForText("Water the plants")
+            compose.onNodeWithText("Upcoming").assertDoesNotExist()
+
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            compose.onNodeWithText("Upcoming").assertExists()
+            // The next search starts empty.
+            compose.onNodeWithContentDescription("Search").performClick()
+            compose.onNodeWithText("Search tasks and ideas").assertExists()
+        }
+    }
+
+    @Test fun aSearchResultCanBeTickedOffAndOpened() {
+        val repo = TaskRepository.get(app)
+        val id = runBlocking { repo.add("Water the plants", LocalDate.now()) }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.onNodeWithContentDescription("Search").performClick()
+            searchFor("water")
+            waitForText("Water the plants")
+            compose.onNodeWithContentDescription("Water the plants").performClick()
+            compose.waitUntil(5_000) { runBlocking { repo.get(id)?.isDone == true } }
+            waitForText("Done")
+            compose.onNodeWithText("Water the plants").performClick()
+            compose.waitForIdle()
+            scenario.onActivity {
+                val opened = shadowOf(it).nextStartedActivity
+                assertEquals(TaskEditorActivity::class.java.name, opened.component?.className)
+                assertEquals(id, opened.getLongExtra(TaskEditorActivity.EXTRA_TASK_ID, -1))
+            }
+        }
+    }
+
+    @Test fun anIdeaFoundBySearchOpensForEditing() {
+        runBlocking { IdeaRepository.get(app).addText("Solar powered kettle") }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithContentDescription("Search").performClick()
+            searchFor("kettle")
+            waitForText("Solar powered kettle")
+            assertNull(ShadowDialog.getLatestDialog())
+            // The idea dialog never reports idle on the JVM (from the Ideas tab too), so don't query inside it:
+            // step the clock by hand and check that its window opened.
+            compose.mainClock.autoAdvance = false
+            compose.onNodeWithText("Solar powered kettle").performClick()
+            repeat(3) { compose.mainClock.advanceTimeByFrame() }
+            assertEquals(true, ShadowDialog.getLatestDialog()?.isShowing)
         }
     }
 
