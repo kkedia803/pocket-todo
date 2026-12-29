@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.text.format.DateFormat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -31,6 +32,13 @@ object Notifier {
 
     private const val ID_MORNING = 1
     private const val ID_EVENING = 2
+
+    // What a task reminder was posted for, kept on the notification so a later change can be spotted.
+    private const val POSTED_CREATED = "task_created"
+    private const val POSTED_DAY = "task_day"
+    private const val POSTED_DUE = "task_due"
+    private const val POSTED_SNOOZE = "task_snooze"
+
     fun taskNotificationId(taskId: Long): Int = 1000 + (taskId % 1_000_000).toInt()
 
     fun createChannels(context: Context) {
@@ -76,6 +84,41 @@ object Notifier {
         }
     }
 
+    /**
+     * Takes down task reminders that no longer fit their task: done, deleted, parked in Someday, moved to
+     * another day, given another due time or snoozed. Other edits leave them, and so does the overnight
+     * carry-over: the task is still waiting. Morning and evening summaries are not touched.
+     */
+    fun cancelOutdated(context: Context, tasks: List<Task>) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val posted = runCatching { manager.activeNotifications }.getOrNull() ?: return
+        val byNotification = tasks.associateBy { taskNotificationId(it.id) }
+        posted.filter { it.notification.channelId == CHANNEL_REMINDERS }.forEach {
+            val task = byNotification[it.id]
+            if (task == null || !stillApplies(it.notification.extras, task)) manager.cancel(it.id)
+        }
+    }
+
+    private fun stillApplies(posted: Bundle, task: Task): Boolean {
+        if (task.status != TaskStatus.ACTIVE) return false
+        // Posted by an older version, without the details to compare.
+        if (!posted.containsKey(POSTED_CREATED)) return true
+        return posted.getLong(POSTED_CREATED) == task.createdAt && // a restore can put another task under this id
+            posted.getLong(POSTED_DAY) == scheduledDay(task) &&
+            posted.getInt(POSTED_DUE) == (task.dueMinutes ?: -1) &&
+            (task.snoozeUntil == null || task.snoozeUntil == posted.getLong(POSTED_SNOOZE))
+    }
+
+    /** The day the task was put on. Carry-over moves [Task.date] on and counts the days, so this stays. */
+    private fun scheduledDay(task: Task): Long = (task.date ?: 0) - task.rolloverCount
+
+    private fun posted(task: Task) = Bundle().apply {
+        putLong(POSTED_CREATED, task.createdAt)
+        putLong(POSTED_DAY, scheduledDay(task))
+        putInt(POSTED_DUE, task.dueMinutes ?: -1)
+        putLong(POSTED_SNOOZE, task.snoozeUntil ?: -1)
+    }
+
     private fun taskReminder(context: Context, task: Task, kind: EventKind): android.app.Notification {
         val use24 = DateFormat.is24HourFormat(context)
         val now = System.currentTimeMillis()
@@ -114,6 +157,7 @@ object Notifier {
             .setWhen(due ?: now)
             .setShowWhen(true)
             .setAutoCancel(true)
+            .addExtras(posted(task))
             .setContentIntent(openTask(context, task.id))
             .addAction(0, "Mark done", action(context, NotificationActionReceiver.ACTION_DONE, task.id, nid))
             .addAction(0, if (overdue) "Snooze 1 h" else "Snooze 15 min",

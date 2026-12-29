@@ -65,6 +65,7 @@ Some phone makers (Xiaomi, OnePlus, Samsung, Oppo, Vivo, Huawei and others) stop
   - Priority: `!high` `!med` `!low` (or `!!!` `!!` `!`)
   - Repeats: `daily`, `weekdays`, `weekly`, `monthly`, `every 2 weeks`, `every other day`, `every tue and thu`
 - **Custom repeats:** every so many days, weeks or months, or on the weekdays you choose.
+- **Search:** tap the magnifying glass to find a task, finished or not, or an idea by any words in it.
 - **Forgot to tick something off?** Open the task and tap **I did this yesterday**.
 - **Each task can have** a due time, a reminder, a priority, a repeat, notes and attachments.
 - **Carry-over:** anything unfinished moves to the next day. "Carried over 2 days" and "Deferred 3×" show what keeps slipping.

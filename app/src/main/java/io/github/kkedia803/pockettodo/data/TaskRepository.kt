@@ -10,8 +10,8 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 /**
- * Single place for every business rule. Each write refreshes all placed widgets and
- * re-plans the next reminder alarm.
+ * Single place for every business rule. Each write refreshes all placed widgets, takes down
+ * outdated reminder notifications and re-plans the next reminder alarm.
  */
 class TaskRepository private constructor(private val context: Context) {
 
@@ -270,7 +270,7 @@ class TaskRepository private constructor(private val context: Context) {
         onChanged()
     }
 
-    /** Redraw widgets and re-plan the next reminder alarm. */
+    /** Redraw widgets, remove outdated reminders and re-plan the next alarm. */
     suspend fun onChanged() {
         WidgetUpdater.updateAll(context, fresh = true)
         ReminderScheduler.reschedule(context, dao.getAll())

@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -111,6 +112,7 @@ private const val SOMEDAY_TAB = 2
 private const val IDEAS_TAB = 3
 private const val CALENDAR_TAB = 4
 private const val SETTINGS_TAB = 5
+private const val SEARCH_TAB = 6
 
 @Composable
 fun CalmHome(
@@ -177,7 +179,7 @@ fun CalmHome(
     Scaffold(
         containerColor = Look.page(),
         bottomBar = {
-            if (tab != SETTINGS_TAB) BottomBar(tab, onTab = select, onAdd = actions.add, onRecord = ideaActions.record)
+            if (tab != SETTINGS_TAB && tab != SEARCH_TAB) BottomBar(tab, onTab = select, onAdd = actions.add, onRecord = ideaActions.record)
         },
     ) { padding ->
         val bottom = PaddingValues(bottom = padding.calculateBottomPadding())
@@ -185,6 +187,11 @@ fun CalmHome(
             when (tab) {
                 CALENDAR_TAB -> saved.SaveableStateProvider("calendar") { calendar() }
                 SETTINGS_TAB -> saved.SaveableStateProvider("settings") { settings { select(TODAY_TAB) } }
+                // Not kept by the state holder: each visit starts with an empty search.
+                SEARCH_TAB -> SearchScreen(
+                    all, ideas, actions, onBack = { select(TODAY_TAB) }, ideaActions = ideaActions, ideaMedia = ideaMedia,
+                    taskMediaCounts = taskMediaCounts, clock = clock, simple = simple,
+                )
                 IDEAS_TAB -> saved.SaveableStateProvider("ideas") {
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
                         item { IdeasContent(ideas, ideaActions, ideaMedia, today, clock.zone) }
@@ -204,6 +211,8 @@ fun CalmHome(
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Brand()
                                     Spacer(Modifier.weight(1f))
+                                    HeaderButton(Icons.Filled.Search, "Search") { select(SEARCH_TAB) }
+                                    Spacer(Modifier.width(8.dp))
                                     HeaderButton(AppIcons.Tune, "Settings") { select(SETTINGS_TAB) }
                                 }
                                 Headline(headline, Modifier.padding(top = 8.dp, start = 4.dp, bottom = 14.dp))
@@ -279,6 +288,8 @@ fun CalmHome(
                                     fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White,
                                     modifier = Modifier.weight(1f).padding(start = 4.dp),
                                 )
+                                HeaderButton(Icons.Filled.Search, "Search") { select(SEARCH_TAB) }
+                                Spacer(Modifier.width(8.dp))
                                 HeaderButton(AppIcons.Tune, "Settings") { select(SETTINGS_TAB) }
                             }
                             strip()
@@ -395,9 +406,9 @@ private fun EmptyState(tab: Int, day: LocalDate?, today: LocalDate, allDone: Boo
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SwipeTaskRow(
+internal fun SwipeTaskRow(
     task: Task, today: LocalDate, now: Long, use24h: Boolean, attachments: Int, simple: Boolean, first: Boolean, last: Boolean,
-    onToggle: () -> Unit, onTomorrow: () -> Unit, onOpen: () -> Unit,
+    onToggle: () -> Unit, onTomorrow: () -> Unit, onOpen: () -> Unit, label: String? = null,
 ) {
     val canDefer = task.status == TaskStatus.ACTIVE
     val state = rememberSwipeToDismissBoxState(
@@ -438,7 +449,7 @@ private fun SwipeTaskRow(
         },
     ) {
         Column {
-            TaskRow(task, today, now, use24h, onToggle, onOpen, attachments, onTomorrow = onTomorrow.takeIf { canDefer }, simple = simple)
+            TaskRow(task, today, now, use24h, onToggle, onOpen, attachments, onTomorrow = onTomorrow.takeIf { canDefer }, simple = simple, label = label)
             if (simple && !last) Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
         }
     }
@@ -456,17 +467,18 @@ internal fun rowColors(task: Task): Pair<Color, Color> = when {
 /**
  * One task: its circle, title, one line of detail and a button to move it to tomorrow.
  * [simple] is the plain list, where only the circle and the detail carry colour.
+ * [label] is an extra word for the detail line, where the list around the row doesn't say it.
  */
 @Composable
 internal fun TaskRow(
     task: Task, today: LocalDate, now: Long, use24h: Boolean, onToggle: () -> Unit, onOpen: () -> Unit,
-    attachments: Int = 0, onTomorrow: (() -> Unit)? = null, simple: Boolean = true,
+    attachments: Int = 0, onTomorrow: (() -> Unit)? = null, simple: Boolean = true, label: String? = null,
 ) {
     val due = if (task.isDone) null else TaskLists.dueLine(task, now, use24h)
     val meta = TaskLists.meta(task, today, skipTime = due != null, use24h = use24h)
     // The priority is written out too, so it never rests on colour alone.
     val priority = if (!task.isDone && task.priority >= Priority.MEDIUM) Priority.labels[task.priority] else null
-    val detail = listOfNotNull(due?.first, meta.ifEmpty { null }, priority).joinToString(" · ")
+    val detail = listOfNotNull(due?.first, label, meta.ifEmpty { null }, priority).joinToString(" · ")
 
     val (fill, onFill) = if (simple) Look.card() to MaterialTheme.colorScheme.onSurface else rowColors(task)
     val dark = androidx.compose.foundation.isSystemInDarkTheme()

@@ -27,11 +27,13 @@ object ReminderScheduler {
     private val lock = Any()
 
     /**
-     * Plan the next alarm after a data or settings change. If the pending alarm is overdue (delayed
-     * by the system, or lost when the app was stopped), what it owed is posted first.
+     * Plan the next alarm after a data or settings change, taking down reminders the change outdated.
+     * If the pending alarm is overdue (delayed by the system, or lost when the app was stopped), what it
+     * owed is posted first.
      */
     fun reschedule(context: Context, tasks: List<Task>) = synchronized(lock) {
         val now = System.currentTimeMillis()
+        Notifier.cancelOutdated(context, tasks)
         ReminderPlanner.missed(tasks, NotifySettings.load(context), lastCheck(context), armedAt(context), now)
             .forEach { Notifier.post(context, it, tasks) }
         setLastCheck(context, now)
