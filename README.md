@@ -1,4 +1,8 @@
-# Pocket Todo
+<p align="center">
+  <img src="docs/design/logo-icon.svg" width="112" alt="Pocket Todo logo: four stacked stones">
+</p>
+
+<h1 align="center">Pocket Todo</h1>
 
 **An offline to-do list that lives on your Android home screen.** Add, finish and move tasks from the widget
 without opening the app. No account, no ads, no internet permission. Free and open source.
@@ -205,13 +209,13 @@ Issues and pull requests are welcome. For anything large, open an issue first. P
 ### Docs
 
 - [Release guide](docs/RELEASE.md): signing and publishing
-- [Approach](docs/APPROACH.md): behaviour rules, architecture and reasoning
+- [Approach](docs/APPROACH.md): behaviour rules, architecture and design history
 - [Reliability fixes](docs/RELIABILITY_FIXES.md): known limits and what still needs checking on real phones
 
 ---
 
 ## Licence
 
-[MIT](LICENSE). Free to use, copy, modify and share. There's no warranty, so keep your own backups. The app
-name "Pocket Todo" and its logo aren't covered by the licence: if you publish a modified version, please give it
-a different name.
+[MIT](LICENSE). Free to use, copy, modify and share. There's no warranty, so keep your own backups. The name
+"Pocket Todo" and its logo aren't covered by the licence: if you publish a modified version, please give it a
+different name and logo. See [Name and logo](TRADEMARKS.md).

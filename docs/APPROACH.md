@@ -1,9 +1,104 @@
-# Todo Widget: Research & Approach
+# Pocket Todo: approach
 
-First built and tested on a OnePlus Nord CE 3 Lite (Android 13/14). It targets any Android 8.0+ phone; manufacturer-specific behaviour is described below.
-Supported range: Android 8.0 (API 26) and newer, with the best experience on Android 12+.
+Sections 1 to 3 describe the app as it is now. Section 4 is the roadmap, and section 5 is the design history,
+including choices that were later replaced.
 
-## 1. Research: what good todo widgets do
+Runs on Android 8.0 (API 26) and newer. First built and tested on a OnePlus Nord CE 3 Lite.
+
+## 1. Behaviour rules
+
+**Task states:** `ACTIVE` (has a date), `DONE`, `INACTIVE` (Someday, no date).
+
+| Action | Result |
+|--------|--------|
+| Add | `ACTIVE` for the chosen date (Today by default), or `INACTIVE` if "Someday" is picked |
+| Complete | `DONE`, and kept in History. A repeating task creates its next occurrence and hands it the attachments. |
+| I did this yesterday | Completes the task with yesterday's date |
+| Un-complete | `ACTIVE` again, today or on its later date. The next occurrence it created is removed if still open. |
+| Defer | Moves to the chosen date (**»** means tomorrow). `deferCount` goes up and the carried-over count resets. |
+| Move to Someday | `INACTIVE`, date cleared |
+| **Day rollover** | Every `ACTIVE` task dated before today moves to today, and `rolloverCount` goes up by the days missed |
+
+Completed tasks are kept forever by default. In Settings → History and data the limit can be set to 1 year,
+90 days or 30 days, and older ones are then deleted at rollover.
+
+**Sort order (open tasks):** priority high to low, then earliest due time, then most carried-over, then oldest.
+Tasks completed today come after the open ones.
+
+## 2. Architecture
+
+```
+Home-screen widget (RemoteViews)        App (Jetpack Compose)
+        │ broadcast per tap                   │
+        ▼                                     ▼
+  TodoWidgetReceiver ──────────────▶  TaskRepository  ── all task rules
+                                              │  after every write: redraw widgets,
+                                              │  drop outdated reminders, plan the next alarm
+                                              ▼
+                                      Room database (tasks, ideas, attachments)
+
+DayChangeReceiver ← midnight alarm, boot, app update, time or time-zone change
+```
+
+**Tech choices**
+
+* **Plain RemoteViews and `AppWidgetProvider`** for the widget, for speed (see v3 below). Long lists are
+  split into pages.
+* **Room.** Rollover is a single SQL `UPDATE`. The schema is exported to `app/schemas/`, and every schema
+  change needs a migration.
+* **Jetpack Compose (Material 3)** for the app and its dialogs.
+* **WorkManager** for backups.
+* **No internet permission.**
+
+**Surviving battery savers.** Some phone makers stop background apps and delay or drop alarms, so the app
+doesn't rely on the midnight alarm alone. Rollover also runs when the widget is redrawn or the phone starts,
+and running it twice does no harm.
+
+| Folder | Responsibility |
+|--------|----------------|
+| `data/` | Room entities and DAOs, `TaskRepository`, `QuickParse`, search, history stats |
+| `widget/` | Widget receiver, renderer, paging, per-widget state |
+| `notify/` | Reminder planning, the single "next alarm" scheduler, notifications |
+| `scheduling/` | Midnight alarm and system-event receiver |
+| `ideas/`, `media/`, `share/` | Ideas and voice recorder, attachments, share target |
+| `backup/` | Backup format, restore, daily backup job |
+| `ui/` | Welcome, home, History, Search, Settings, task editor, theme |
+
+## 3. Reminders
+
+* `ReminderPlanner` is pure Kotlin. It turns tasks and settings into events: REMINDER (before the due time),
+  DUE (still not done), SNOOZE, MORNING and EVENING.
+* `ReminderScheduler` keeps **exactly one alarm** pending, for the earliest next event. When it fires, it
+  posts everything due since the last check, then plans the next one. If an alarm was late, only the newest
+  event per task is shown. Events older than 6 hours are dropped.
+* Exact alarms come from `USE_EXACT_ALARM`, granted automatically on Android 13 and newer. Without it the
+  app falls back to inexact alarms.
+* Notification buttons go to `NotificationActionReceiver`, then the repository.
+* A reminder is removed once its task is done, moved, rescheduled, snoozed or deleted.
+
+## 4. Roadmap: what else is worth adding
+
+Ranked by value for a daily todo widget:
+
+1. **Home-screen widget for a single list or tag** (Work / Home), with tags or projects on tasks.
+2. **Subtasks / checklist** inside a task, with progress "2/5" shown on the row.
+3. ~~Backup & restore~~ (done in v7). Next: sync between devices.
+4. ~~Stats / history~~ (History calendar and streaks in v7). Next: a "most deferred" list and a weekly review.
+5. **Location reminders** ("when I reach office").
+6. **Voice quick add** from the widget mic button (Android speech recognizer → QuickParse).
+7. **Quick Settings tile + app shortcut** ("New task" from long-pressing the app icon).
+8. **Focus timer (Pomodoro)** started from a task.
+9. **Smart reschedule**: suggest spreading overdue tasks over the next days instead of piling them onto today.
+10. **Wear OS tile / complication** for the next task.
+
+## 5. Design history
+
+Versions v1 to v7 were built under the app's earlier name, Todo Widget. These notes record what was decided
+at each step. Some of it has since been replaced, so sections 1 to 3 are the reference for current behaviour.
+
+v1 used Jetpack Glance for the widget; v3 explains why that changed.
+
+### Research before v1: what good todo widgets do
 
 I compared the home-screen widgets of the popular todo apps (TickTick, Todoist, Google Tasks,
 Microsoft To Do, Any.do) against Google's Android widget quality guidelines. The features that
@@ -32,86 +127,9 @@ come up again and again:
 | 19 | Cloud sync / backup | Needs a backend. | Roadmap |
 | 20 | Natural-language quick add ("call mom tomorrow !high") | Nice extra. | Roadmap |
 
-### Manufacturer-specific behaviour (first seen on OnePlus / OxygenOS)
+### v2: redesign + notifications
 
-* **Aggressive battery management.** OxygenOS, and several other makers' Android versions, kill background work and can delay or drop
-  alarms. A widget that depends *only* on a midnight alarm to roll tasks over will sometimes show
-  yesterday's list. **Approach:** rollover is *lazy and idempotent*. It runs on every widget
-  render, every app open and every system time change, as well as from the midnight alarm. If
-  every scheduled job is killed, the first time anything draws the widget it is still correct.
-* Launchers that support pinning let the app's "Add widget" button place the widget; others need the long-press widget picker.
-* Dynamic colours work through `GlanceTheme`, which uses the system Material You palette on Android 12+.
-
-## 2. Behaviour spec
-
-**Task states:** `ACTIVE` (has a date), `DONE`, `INACTIVE` (Someday, no date).
-
-| Action | Result |
-|--------|--------|
-| Add | `ACTIVE` for the chosen date (Today by default), or `INACTIVE` if "Someday" is picked |
-| Complete | `DONE`, stays visible (struck through) in Today until midnight. A recurring task creates its next occurrence. |
-| Un-complete (tap again) | Back to `ACTIVE` today. The next occurrence it created is removed. |
-| Defer | Moves to tomorrow, +1 week or a picked date. `deferCount += 1`, carried-over counter resets. |
-| Make inactive | `INACTIVE`, date cleared, shown under Someday |
-| Activate | `ACTIVE` for today |
-| **Day rollover** | Every `ACTIVE` task with date < today is moved to today, `rolloverCount += days missed`. Done tasks older than 30 days are purged. |
-
-**Sort order (Today):** priority high to low, then most carried-over, then oldest first. Completed tasks go last.
-
-## 3. Architecture
-
-```
-┌──────────────── Home screen ────────────────┐
-│ TodoWidget (Jetpack Glance)                 │
-│  header: view · date · progress · +         │
-│  LazyColumn rows: ☐ title  meta  ⏭          │
-└───┬─────────────┬────────────────┬──────────┘
-    │checkbox/⏭   │tap row / +     │tap title
-    ▼             ▼                ▼
- ActionCallbacks  TaskEditorActivity (dialog)   CycleFilterAction
-    │             │                              (per-widget Glance state)
-    └──────┬──────┘
-           ▼
-     TaskRepository  ── all business rules (complete, defer, rollover…)
-           │  after every write → TodoWidget().updateAll()
-           ▼
-     Room DB (tasks table)  ── Flow<List<Task>> observed by widget + app
-
-DayChangeReceiver ← midnight alarm, BOOT_COMPLETED, TIME_SET, TIMEZONE_CHANGED
-   → repository.rollover() → widget refresh → schedule next midnight
-```
-
-**Tech choices**
-
-* **Kotlin + Jetpack Glance 1.1.** Glance is Google's recommended widget toolkit. It builds the
-  RemoteViews for you, handles scrolling lists across API levels, interactive checkboxes and
-  responsive sizes, and provides `GlanceTheme` for dynamic colour.
-* **Room.** A real local database with reactive `Flow` queries. Rollover is a single SQL `UPDATE`.
-* **Jetpack Compose (Material 3)** for the small companion app and the add/edit dialog.
-* **AlarmManager `setAndAllowWhileIdle`** (inexact) for the midnight refresh. It needs no
-  exact-alarm permission. Correctness never depends on it (see lazy rollover above).
-* No network, no special permissions except `RECEIVE_BOOT_COMPLETED`.
-
-**Modules / files**
-
-| File | Responsibility |
-|------|----------------|
-| `data/Task.kt` | Entity, `TaskStatus`, `Recurrence` (+ next-date maths) |
-| `data/TaskDao.kt`, `TodoDatabase.kt` | Room |
-| `data/TaskLists.kt` | Pure filtering/sorting/labels shared by widget and app (unit-tested) |
-| `data/TaskRepository.kt` | All mutations + widget refresh |
-| `widget/TodoWidget.kt` | Glance UI |
-| `widget/WidgetActions.kt` | Toggle, defer-to-tomorrow, cycle view |
-| `widget/TodoWidgetReceiver.kt` | Widget provider |
-| `scheduling/*` | Midnight alarm + system-event receiver |
-| `ui/TaskEditorActivity.kt` | Dialog for quick add / edit / defer / inactive / delete |
-| `ui/MainActivity.kt` | Full list (Today, Upcoming, Someday, Done) + "Add widget to home screen" |
-
-## 4. v2: redesign + notifications
-
-### Design
-The visual design was made as a canvas: https://claude.ai/artifact/3y5ygtQitutKLqr1QjDq93
-(private to the owner until shared). Key decisions:
+Key decisions:
 
 * **Priority lives in the checkbox ring** (colour + stroke weight), not a separate bar. One less
   element per row, and it can be read without relying on colour alone.
@@ -122,23 +140,9 @@ The visual design was made as a canvas: https://claude.ai/artifact/3y5ygtQitutKL
 * **Completed tasks collapse** into one row, so finished work doesn't push open tasks off screen.
 * **Three sizes**: 4×1 shows only the most urgent task, 2×2 a compact list, 4×3+ everything.
 
-### Notifications
-* New task fields: `dueMinutes` (time of day), `reminderMinutes` (offset), `snoozeUntil`. Room
-  migration 1→2 adds the columns, so existing tasks are kept.
-* `ReminderPlanner` is pure Kotlin (unit-tested). It turns tasks + settings into events:
-  REMINDER (offset before due), DUE (at due time, i.e. "still not done"), SNOOZE, MORNING, EVENING.
-* `ReminderScheduler` keeps **exactly one alarm** pending, for the earliest next event. When it
-  fires, it posts everything due since the last check, then plans the next one. If an alarm was
-  late, only the newest event per task is shown (no "due in 30 min" for something already
-  overdue). Events older than 6 h are dropped.
-* Exact alarms come from `USE_EXACT_ALARM` (granted automatically on Android 13+, which is the
-  Nord CE 3 Lite). It falls back to inexact alarms otherwise.
-* Notification buttons go to `NotificationActionReceiver` → repository → widget redraws and the
-  next alarm is re-planned.
+### v3: speed + glass
 
-## 6. v3: speed + glass
-
-### Why the widget lagged
+#### Why the widget lagged
 v1/v2 used Jetpack Glance. Each tap (tab switch, checkbox, defer):
 1. went through Glance's action pipeline, which runs the widget session on **WorkManager**
    (queued background work, which OxygenOS throttles);
@@ -147,7 +151,7 @@ v1/v2 used Jetpack Glance. Each tap (tab switch, checkbox, defer):
 3. on a fresh session, ran the **rollover SQL write** and re-queried the database, then
    recomposed and serialised two **progress-ring bitmaps** over Binder.
 
-### What changed
+#### What changed
 * **Plain RemoteViews + AppWidgetProvider.** A tap is one explicit broadcast to our receiver,
   which builds the RemoteViews and calls `updateAppWidget` right away. No WorkManager, no Compose
   runtime for the widget, no trampoline.
@@ -162,8 +166,7 @@ v1/v2 used Jetpack Glance. Each tap (tab switch, checkbox, defer):
   so dark mode switches without a redraw from us.
 * The APK went from 2.6 MB to 1.7 MB.
 
-### Glass
-Design canvas: https://claude.ai/artifact/1iHeeaDy76VnwaPQGgwbTT
+#### Glass
 * **Widget:** a translucent fill, a top highlight gradient and a 1 dp white hairline (layer-list
   drawables). Android doesn't let a widget blur the wallpaper behind it, so translucency is as far
   as it can go. **Frosted** (more opaque, for busy wallpapers) and **Solid** (Material You surface)
@@ -177,9 +180,7 @@ Design canvas: https://claude.ai/artifact/1iHeeaDy76VnwaPQGgwbTT
   `<View>` divider isn't allowed in RemoteViews ("Problem loading widget"), and dark-mode text
   was black on black.
 
-## 7. v4: Liquid Glass
-
-Design canvas: https://claude.ai/artifact/FZ5y5UYKtYZNata2sYi7eY
+### v4: Liquid Glass
 
 v3 was generic glassmorphism: frosted, blurred cards everywhere. Apple's **Liquid Glass**
 (iOS 26) is a different idea, and v4 follows it.
@@ -208,7 +209,7 @@ It gets everything else:
 
 **Frosted** is there for very busy wallpapers. **Solid** follows the system dark mode.
 
-## 8. v5: Idea mode
+### v5: Idea mode
 
 **Scope (this iteration):** a separate Ideas section in the app, with text or voice ideas. The
 widget gets a record button only; ideas are never listed on the widget.
@@ -226,7 +227,7 @@ widget gets a record button only; ideas are never listed on the widget.
 Possible next steps: on-device transcription (Android `SpeechRecognizer`), "turn into task",
 search, and tags.
 
-## 9. v6: calm redesign (replaces the glass look)
+### v6: calm redesign (replaces the glass look)
 
 Why: liquid glass looked impressive but is wrong for a utility. A translucent widget over a busy
 wallpaper is the least legible option (Android treats low-contrast text as the lowest widget
@@ -249,7 +250,7 @@ Research (Things 3, Linear, Notion, TickTick, Android widget guidelines) converg
 | Ideas | Flat day-grouped rows, a static waveform per voice note (played part in the accent colour), no decoration icons. |
 | Removed | `Glass.kt`, `LiquidGlass.kt`, the widget 9-patches, the wallpaper-adaptive ink code, the widget style picker. All in git history (commit `bad8ff7`). |
 
-## 10. v7: attachments, share-to, history, backup, logo
+### v7: attachments, share-to, history, backup, logo
 
 The full plan, with the case against each choice, is in [V7_PLAN.md](V7_PLAN.md). Summary:
 
@@ -262,21 +263,6 @@ The full plan, with the case against each choice, is in [V7_PLAN.md](V7_PLAN.md)
 | History | Completed tasks kept forever by default (the old 30-day purge would have emptied the calendar). `History` object (pure, tested): counts per day, quartile shading like GitHub, streaks, Monday-first weeks. One Canvas heatmap that opens on the newest weeks; tap a day to filter the list. | Shading by quartiles adapts to how many tasks *you* do. |
 | Backup | A zip: `manifest.json` (first, for a quick preview), `data.json`, `files/...`. Restore validates every path against an allow-list (zip-slip safe), refuses newer formats, writes a safety copy, swaps the database in one transaction, then the folders, then re-plans reminders and widgets. Daily WorkManager job into an `OpenDocumentTree` folder keeps 7. | One readable file you own; Drive works through the system picker with no Google sign-in in the app. |
 | Auto Backup | `dataExtractionRules`/`fullBackupContent`: database + settings to Google's backup; media only for device-to-device transfer. | Google's backup caps at 25 MB. |
-| Logo | Adaptive vector: open ring + check through the gap, strokes only so it doubles as the monochrome (themed) icon and the status-bar icon. | One mark everywhere. |
+| Logo | Adaptive vector: open ring + check through the gap, strokes only so it doubles as the monochrome (themed) icon and the status-bar icon. | One mark everywhere. Since replaced by the stacked stones, see [LOGO.md](design/LOGO.md). |
 
 Lint caught a real crash before release: `SortedSet.reversed()` only exists on Android 15.
-
-## 5. Roadmap: what else is worth adding
-
-Ranked by value for a daily todo widget:
-
-1. **Home-screen widget for a single list or tag** (Work / Home), with tags or projects on tasks.
-2. **Subtasks / checklist** inside a task, with progress "2/5" shown on the row.
-3. ~~Backup & restore~~ (done in v7). Next: sync between devices.
-4. ~~Stats / history~~ (History calendar and streaks in v7). Next: a "most deferred" list and a weekly review.
-5. **Location reminders** ("when I reach office").
-6. **Voice quick add** from the widget mic button (Android speech recognizer → QuickParse).
-7. **Quick Settings tile + app shortcut** ("New task" from long-pressing the app icon).
-8. **Focus timer (Pomodoro)** started from a task.
-9. **Smart reschedule**: suggest spreading overdue tasks over the next days instead of piling them onto today.
-10. **Wear OS tile / complication** for the next task.
