@@ -54,3 +54,11 @@ class AppDarkScreenshotTest {
         TodoTheme { CalmHome(sample, notificationsOff = true, actions = HomeActions(), clock = screenshotClock) }
     }
 }
+
+class LateReminderNoticeScreenshotTest {
+    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5, maxPercentDifference = 1.0)
+
+    @Test fun lateReminders() = paparazzi.snapshot {
+        TodoTheme { CalmHome(sample, notificationsOff = false, actions = HomeActions(), clock = screenshotClock, remindersMayBeLate = true) }
+    }
+}

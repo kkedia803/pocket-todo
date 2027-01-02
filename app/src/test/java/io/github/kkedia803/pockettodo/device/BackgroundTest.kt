@@ -84,6 +84,13 @@ class BackgroundTest {
         assertNotNull((result as ListenableWorker.Result.Failure).outputData.getString("error"))
     }
 
+    @Test fun aManualBackupThatAndroidStoppedSaysSoOnTheNextAttempt() = runBlocking {
+        val gone = Uri.fromFile(File(app.cacheDir, "no/such/folder.zip")).toString()
+        val worker = TestListenableWorkerBuilder<BackupWorker>(app).setInputData(workDataOf("uri" to gone)).setRunAttemptCount(1).build()
+        val result = worker.doWork() as ListenableWorker.Result.Failure
+        assertTrue(result.outputData.getString("error").orEmpty().startsWith("Android stopped the backup"))
+    }
+
     @Test fun restoreFinishesWithoutAnyScreenWatching() = runBlocking {
         repo.add("In the backup", LocalDate.now())
         val zip = Uri.fromFile(File(app.cacheDir, "restore.zip"))

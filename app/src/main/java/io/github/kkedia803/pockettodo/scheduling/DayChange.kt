@@ -38,7 +38,7 @@ object DayChangeScheduler {
     }
 }
 
-/** Midnight alarm + boot + manual clock/time-zone changes. */
+/** Midnight alarm, boot, manual clock/time-zone changes, and exact alarms being allowed. */
 class DayChangeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
@@ -46,7 +46,8 @@ class DayChangeReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
-            Intent.ACTION_TIMEZONE_CHANGED -> Unit
+            Intent.ACTION_TIMEZONE_CHANGED,
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED -> Unit
             else -> return
         }
         val pending = goAsync()

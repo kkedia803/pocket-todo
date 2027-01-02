@@ -22,7 +22,7 @@ android {
     defaultConfig {
         applicationId = "io.github.kkedia803.pockettodo"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 3
         versionName = "1.0.0-beta.3"
     }

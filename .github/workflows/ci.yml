@@ -24,7 +24,7 @@ jobs:
       - name: Install Android SDK packages
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;34.0.0"'
       - name: Verify tests and screenshots, lint, and build both variants
-        run: ./gradlew --no-daemon --continue verifyPaparazziDebug lintDebug assembleDebug assembleRelease
+        run: ./gradlew --no-daemon --continue verifyPaparazziDebug lintDebug assembleDebug assembleRelease bundleRelease
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always()
         with:

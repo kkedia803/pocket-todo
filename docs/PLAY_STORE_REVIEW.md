@@ -5,6 +5,9 @@ Reviewed 2 January 2027 against `main` at `0380b8e` (1.0.0-beta.3).
 **Verdict: not ready yet.** The app is in good shape and needs no redesign. It needs five release changes, a few
 bug fixes and the Play Console paperwork.
 
+**Since the review:** all of section 1 and the three High bugs in section 2 are fixed, see
+[PLAY_FIXES.md](PLAY_FIXES.md). The text below describes the code as reviewed.
+
 ## 1. Must change before submitting
 
 | # | What | Where | Change |

@@ -1,5 +1,7 @@
 package io.github.kkedia803.pockettodo.notify
 
+import android.net.Uri
+import android.provider.Settings
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -24,6 +26,7 @@ object ReminderScheduler {
     private const val PREFS = "reminder_state"
     private const val KEY_LAST_CHECK = "last_check"
     private const val KEY_ARMED_AT = "armed_at"
+    private const val KEY_LATE_HINT_DISMISSED = "late_hint_dismissed"
     private val lock = Any()
 
     /**
@@ -79,7 +82,24 @@ object ReminderScheduler {
 
     fun canExact(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
-        return context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
+        // No service means no alarms at all, which is not something to ask the user to allow.
+        return context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() != false
+    }
+
+    /** Opens Android's "Alarms and reminders" switch for this app (Android 12+). */
+    fun requestExact(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val app = Uri.parse("package:" + context.packageName)
+        runCatching { context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, app)) }
+            .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)) } }
+    }
+
+    /** The home screen notice about late reminders can be put away; Settings keeps showing it. */
+    fun lateHintDismissed(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_LATE_HINT_DISMISSED, false)
+
+    fun dismissLateHint(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_LATE_HINT_DISMISSED, true).apply()
     }
 
     private fun lastCheck(context: Context): Long? =

@@ -1,5 +1,7 @@
 package io.github.kkedia803.pockettodo.ui
 
+import androidx.compose.material.icons.filled.Lock
+import io.github.kkedia803.pockettodo.notify.ReminderScheduler
 import android.app.Activity
 import androidx.compose.foundation.layout.heightIn
 import io.github.kkedia803.pockettodo.ui.theme.ThemeChoice
@@ -128,11 +130,19 @@ private fun notificationsAllowed(context: Context): Boolean {
     return remember(focused) { runCatching { Notifier.canPost(context) }.getOrDefault(true) }
 }
 
+/** Like [notificationsAllowed], for Android's "Alarms and reminders" switch. */
+@Composable
+private fun exactAlarmsAllowed(context: Context): Boolean {
+    val focused = LocalWindowInfo.current.isWindowFocused
+    return remember(focused) { runCatching { ReminderScheduler.canExact(context) }.getOrDefault(true) }
+}
+
 @Composable
 private fun Overview(simple: Boolean, onSimple: (Boolean) -> Unit, open: (SettingsPage) -> Unit) {
     val context = LocalContext.current
     val use24h = remember { DateFormat.is24HourFormat(context) }
     val allowed = notificationsAllowed(context)
+    val exact = exactAlarmsAllowed(context)
     val prefs = remember { NotifySettings.load(context) }
     val folder = remember { BackupSettings.folder(context) }
     val backupError = remember { BackupSettings.lastError(context) }
@@ -144,12 +154,13 @@ private fun Overview(simple: Boolean, onSimple: (Boolean) -> Unit, open: (Settin
         when {
             !allowed -> "Notifications are off"
             !prefs.remindersEnabled -> "Task reminders are off"
+            !exact -> "Reminders may arrive late"
             else -> listOfNotNull(
                 "Morning " + TaskLists.timeLabel(prefs.morningMinutes, use24h).takeIf { prefs.morningEnabled }.orEmpty(),
                 "evening " + TaskLists.timeLabel(prefs.eveningMinutes, use24h).takeIf { prefs.eveningEnabled }.orEmpty(),
             ).filter { !it.endsWith(" ") }.joinToString(" · ").ifEmpty { "Task reminders on" }
         },
-        warning = !allowed,
+        warning = !allowed || (prefs.remindersEnabled && !exact),
     ) { open(SettingsPage.REMINDERS) }
     NavRow(
         AppIcons.Backup, "Backup and restore",
@@ -349,6 +360,11 @@ private fun ReminderSettings() {
             openNotificationSettings(context)
         }
     }
+    if (!exactAlarmsAllowed(context) && prefs.remindersEnabled) {
+        WarningCard("Reminders may arrive late", "Let Pocket Todo set alarms so they come at the exact minute.", "Allow alarms and reminders") {
+            ReminderScheduler.requestExact(context)
+        }
+    }
     GroupCard {
         SwitchRow("Task reminders", "Before a task is due, and if it's still not done", prefs.remindersEnabled) { update(prefs.copy(remindersEnabled = it)) }
         Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
@@ -424,6 +440,10 @@ private fun Help() {
         ActionRow(Icons.Filled.Email, "Email feedback", "Opens a draft in your email app") { emailFeedback(context) }
         CardDivider()
         ActionRow(Icons.Filled.Info, "Report on GitHub", "A public issue, in your browser. Needs a GitHub account") { sendFeedback(context) }
+    }
+    GroupLabel("Privacy")
+    GroupCard {
+        ActionRow(Icons.Filled.Lock, "Privacy policy", "What stays on your phone. Opens in your browser") { openPrivacyPolicy(context) }
     }
     AboutFooter()
 }

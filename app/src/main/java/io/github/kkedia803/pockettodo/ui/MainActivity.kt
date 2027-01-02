@@ -1,5 +1,9 @@
 package io.github.kkedia803.pockettodo.ui
 
+import androidx.compose.ui.platform.LocalWindowInfo
+import io.github.kkedia803.pockettodo.notify.ReminderScheduler
+import io.github.kkedia803.pockettodo.notify.NotifySettings
+import io.github.kkedia803.pockettodo.data.TaskStatus
 import io.github.kkedia803.pockettodo.ui.theme.ThemeChoice
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -102,6 +106,7 @@ private fun HomeScreen() {
             audioFile = { idea -> ideaRepo.audioFile(idea) },
         )
     }
+    var lateHintDismissed by remember { mutableStateOf(ReminderScheduler.lateHintDismissed(context)) }
     val actions = remember {
         HomeActions(
             toggle = { id -> scope.launch { repo.toggleDone(id) } },
@@ -110,12 +115,20 @@ private fun HomeScreen() {
             add = { context.startActivity(Intent(context, TaskEditorActivity::class.java)) },
             clearCompleted = { scope.launch { repo.clearCompleted() } },
             openNotificationSettings = { openNotificationSettings(context) },
+            allowExactAlarms = { ReminderScheduler.requestExact(context) },
+            dismissLateHint = { ReminderScheduler.dismissLateHint(context); lateHintDismissed = true },
         )
     }
+    // Both permissions are changed in Android's settings, so look again when the window is back.
+    val focused = LocalWindowInfo.current.isWindowFocused
+    val notificationsOff = remember(focused) { !Notifier.canPost(context) }
+    val exact = remember(focused) { ReminderScheduler.canExact(context) }
+    val remindersMayBeLate = !exact && !lateHintDismissed && NotifySettings.load(context).remindersEnabled &&
+        all.any { it.status == TaskStatus.ACTIVE && it.dueMinutes != null }
     var simple by remember { mutableStateOf(AppSettings.simpleList(context)) }
     CalmHome(
-        all, notificationsOff = !Notifier.canPost(context), actions = actions, ideas = ideas, ideaActions = ideaActions,
-        ideaMedia = ideaMedia, taskMediaCounts = taskMediaCounts, simple = simple,
+        all, notificationsOff = notificationsOff, actions = actions, ideas = ideas, ideaActions = ideaActions,
+        ideaMedia = ideaMedia, taskMediaCounts = taskMediaCounts, simple = simple, remindersMayBeLate = remindersMayBeLate,
         calendar = { HistoryScreen() },
         settings = { back ->
             SettingsScreen(back, simple = simple, onSimple = { simple = it; AppSettings.setSimpleList(context, it) })
