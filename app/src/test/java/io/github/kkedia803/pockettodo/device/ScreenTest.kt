@@ -29,6 +29,9 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import io.github.kkedia803.pockettodo.data.Priority
+import io.github.kkedia803.pockettodo.data.TodoDatabase
+import io.github.kkedia803.pockettodo.data.TaskStatus
+import io.github.kkedia803.pockettodo.data.Task
 import io.github.kkedia803.pockettodo.data.IdeaRepository
 import io.github.kkedia803.pockettodo.data.TaskRepository
 import io.github.kkedia803.pockettodo.ui.MainActivity
@@ -320,6 +323,80 @@ class ScreenTest {
             repeat(3) { compose.mainClock.advanceTimeByFrame() }
             assertEquals(true, ShadowDialog.getLatestDialog()?.isShowing)
         }
+    }
+
+    /** Opens an existing task's sheet, types in front of its title, runs [act], and returns the task afterwards. */
+    private fun editThen(done: (Task) -> Boolean, act: () -> Unit): Task {
+        val repo = TaskRepository.get(app)
+        val id = runBlocking { repo.add("Old title", LocalDate.now()) }
+        val intent = Intent(app, TaskEditorActivity::class.java).putExtra(TaskEditorActivity.EXTRA_TASK_ID, id)
+        ActivityScenario.launch<TaskEditorActivity>(intent).use {
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("Old title").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Old title").performTextInput("New ")
+            act()
+            compose.waitUntil(5_000) { runBlocking { done(repo.get(id)!!) } }
+        }
+        return runBlocking { repo.get(id)!! }
+    }
+
+    private fun tap(text: String) = compose.onNodeWithText(text).performSemanticsAction(SemanticsActions.OnClick)
+
+    /** Two taps before the screen has had a chance to react to the first. */
+    private fun tapTwice(text: String) {
+        val click = compose.onNodeWithText(text).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        compose.runOnUiThread { click(); click() }
+    }
+
+    @Test fun movingATaskToTomorrowKeepsTheEdit() {
+        assertEquals("New Old title", editThen({ it.deferCount == 1 }) { tap("»  Tomorrow") }.title)
+    }
+
+    @Test fun parkingATaskKeepsTheEdit() {
+        assertEquals("New Old title", editThen({ it.status == TaskStatus.INACTIVE }) { tap("Someday") }.title)
+    }
+
+    @Test fun finishingATaskFromItsCircleKeepsTheEdit() {
+        val task = editThen({ it.isDone }) {
+            compose.onNode(hasContentDescription("Old title")).performSemanticsAction(SemanticsActions.OnClick)
+        }
+        assertEquals("New Old title", task.title)
+    }
+
+    @Test fun doneYesterdayKeepsTheEdit() {
+        assertEquals("New Old title", editThen({ it.isDone }) { tap("✓  I did this yesterday") }.title)
+    }
+
+    @Test fun aDoubleTapOnAddTaskAddsOneTask() {
+        ActivityScenario.launch<TaskEditorActivity>(Intent(app, TaskEditorActivity::class.java)).use {
+            compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Milk")
+            tapTwice("Add task")
+            settle()
+        }
+        assertEquals(1, runBlocking { TaskRepository.get(app).getAll().size })
+    }
+
+    @Test fun aDoubleTapOnShareSavesOnce() {
+        val share = Intent(app, ShareActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Note")
+        ActivityScenario.launch<ShareActivity>(share).use {
+            tapTwice("Save task")
+            settle()
+        }
+        assertEquals(1, runBlocking { TaskRepository.get(app).getAll().size })
+    }
+
+    @Test fun aDoubleTapOnSaveIdeaSavesOneIdea() {
+        val type = Intent(app, RecordIdeaActivity::class.java).putExtra(RecordIdeaActivity.EXTRA_TYPE, true)
+        ActivityScenario.launch<RecordIdeaActivity>(type).use {
+            compose.onNode(hasSetTextAction()).performTextInput("Solar kettle")
+            tapTwice("Save idea")
+            settle()
+        }
+        assertEquals(1, runBlocking { TodoDatabase.get(app).ideaDao().getAll().size })
+    }
+
+    /** Gives saves running off the test thread time to finish, so a second one would show. */
+    private fun settle() {
+        repeat(20) { compose.waitForIdle(); shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(50) }
     }
 
     private fun night(activity: Activity) = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK

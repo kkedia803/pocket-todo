@@ -90,6 +90,7 @@ class ShareActivity : ComponentActivity() {
     private val ui = ShareUiState()
     private val media by lazy { MediaRepository.get(this) }
     private var saved = false
+    private var saving = false
 
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(ThemeChoice.wrap(newBase))
 
@@ -145,6 +146,8 @@ class ShareActivity : ComponentActivity() {
     }
 
     private fun save() {
+        if (saving) return // a second tap would save it twice
+        saving = true
         val text = ui.text.trim()
         val staged = ui.staged
         lifecycleScope.launch {
@@ -171,6 +174,7 @@ class ShareActivity : ComponentActivity() {
     }
 
     private fun cancel() {
+        if (saving) return // it is being saved; closing now would delete its files
         if (!saved) media.discard(ui.staged)
         ui.staged = emptyList()
         finish()

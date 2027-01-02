@@ -173,8 +173,11 @@ class RecordIdeaActivity : ComponentActivity() {
         }
     }
 
+    private var savingText = false
+
     private fun saveText(text: String) {
-        if (text.isBlank()) return
+        if (savingText || text.isBlank()) return
+        savingText = true
         lifecycleScope.launch {
             repo.addText(text)
             ui.savedLabel = "Idea saved"
