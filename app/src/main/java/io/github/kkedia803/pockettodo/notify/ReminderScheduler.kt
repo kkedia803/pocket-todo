@@ -17,15 +17,21 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * "Next alarm" design: only ONE alarm is ever pending, for the earliest upcoming event of any kind.
+ * "Next alarm" design: only the earliest upcoming event of any kind is ever planned.
  * When it fires we post everything due since the last check, then plan the next one. This keeps
  * the number of alarms to a minimum (OxygenOS limits them) and is easy to keep correct.
+ * An exact alarm has an inexact spare behind it: Android drops exact alarms, without a word, when the user
+ * takes the permission away.
  */
 object ReminderScheduler {
     private const val ACTION_FIRE = "io.github.kkedia803.pockettodo.action.REMINDER_FIRE"
+    private const val REQUEST_MAIN = 1
+    private const val REQUEST_SPARE = 2
     private const val PREFS = "reminder_state"
     private const val KEY_LAST_CHECK = "last_check"
     private const val KEY_ARMED_AT = "armed_at"
+    /** Left out of Android's backup and phone-to-phone copy (res/xml): a new phone must be asked afresh. */
+    private const val DEVICE_PREFS = "device_state"
     private const val KEY_LATE_HINT_DISMISSED = "late_hint_dismissed"
     private val lock = Any()
 
@@ -64,21 +70,27 @@ object ReminderScheduler {
 
     private fun schedule(context: Context, tasks: List<Task>, after: Long) {
         val am = context.getSystemService(AlarmManager::class.java) ?: return
-        val pi = PendingIntent.getBroadcast(
-            context, 1,
-            Intent(context, ReminderReceiver::class.java).setAction(ACTION_FIRE),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+        val main = alarm(context, REQUEST_MAIN)
+        val spare = alarm(context, REQUEST_SPARE)
         val next = ReminderPlanner.next(tasks, NotifySettings.load(context), after)
         val state = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-        if (next == null) { am.cancel(pi); state.remove(KEY_ARMED_AT).apply(); return }
+        if (next == null) { am.cancel(main); am.cancel(spare); state.remove(KEY_ARMED_AT).apply(); return }
         state.putLong(KEY_ARMED_AT, next.atMillis).apply()
         if (canExact(context)) {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.atMillis, pi)
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.atMillis, main)
+            // Normally replaced, once the exact one has run, before it is ever delivered.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.atMillis, spare)
         } else {
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.atMillis, pi)
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.atMillis, main)
+            am.cancel(spare)
         }
     }
+
+    private fun alarm(context: Context, request: Int): PendingIntent = PendingIntent.getBroadcast(
+        context, request,
+        Intent(context, ReminderReceiver::class.java).setAction(ACTION_FIRE),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
     fun canExact(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
@@ -96,10 +108,10 @@ object ReminderScheduler {
 
     /** The home screen notice about late reminders can be put away; Settings keeps showing it. */
     fun lateHintDismissed(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_LATE_HINT_DISMISSED, false)
+        context.getSharedPreferences(DEVICE_PREFS, Context.MODE_PRIVATE).getBoolean(KEY_LATE_HINT_DISMISSED, false)
 
     fun dismissLateHint(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_LATE_HINT_DISMISSED, true).apply()
+        context.getSharedPreferences(DEVICE_PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_LATE_HINT_DISMISSED, true).apply()
     }
 
     private fun lastCheck(context: Context): Long? =

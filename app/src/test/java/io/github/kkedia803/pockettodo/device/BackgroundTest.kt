@@ -1,5 +1,11 @@
 package io.github.kkedia803.pockettodo.device
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import java.io.ByteArrayOutputStream
+import org.junit.Assert.assertFalse
 import android.app.NotificationManager
 import android.content.Context
 import android.net.Uri
@@ -84,11 +90,36 @@ class BackgroundTest {
         assertNotNull((result as ListenableWorker.Result.Failure).outputData.getString("error"))
     }
 
-    @Test fun aManualBackupThatAndroidStoppedSaysSoOnTheNextAttempt() = runBlocking {
+    @Test fun aStoppedManualBackupIsNotStartedAgainAndSaysWhy() = runBlocking {
+        repo.add("Keep me", LocalDate.now())
+        val uri = Uri.parse("content://test/stopped.zip")
+        var job: Job? = null
+        var writes = 0
+        // Android stopping the job, as its first bytes reach the destination.
+        val out = object : ByteArrayOutputStream() {
+            override fun write(b: ByteArray, off: Int, len: Int) { writes++; job?.cancel(); super.write(b, off, len) }
+        }
+        shadowOf(app.contentResolver).registerOutputStream(uri, out)
+        shadowOf(app.contentResolver).registerInputStreamSupplier(uri) { out.toByteArray().inputStream() }
+        job = launch(Dispatchers.IO, start = CoroutineStart.LAZY) { worker("uri" to uri.toString()).doWork() }
+        job.start()
+        job.join()
+        val writtenBeforeTheStop = writes
+
+        val second = worker("uri" to uri.toString()).doWork()
+
+        assertTrue(second.toString(), second is ListenableWorker.Result.Failure)
+        val error = (second as ListenableWorker.Result.Failure).outputData.getString("error").orEmpty()
+        assertTrue(error, error.startsWith("Android stopped the backup"))
+        assertEquals("nothing more written", writtenBeforeTheStop, writes)
+    }
+
+    /** A second attempt also follows the app being killed, which says nothing about why this one failed. */
+    @Test fun aRetryThatFailsForAnotherReasonSaysThatReason() = runBlocking {
         val gone = Uri.fromFile(File(app.cacheDir, "no/such/folder.zip")).toString()
-        val worker = TestListenableWorkerBuilder<BackupWorker>(app).setInputData(workDataOf("uri" to gone)).setRunAttemptCount(1).build()
-        val result = worker.doWork() as ListenableWorker.Result.Failure
-        assertTrue(result.outputData.getString("error").orEmpty().startsWith("Android stopped the backup"))
+        val retry = TestListenableWorkerBuilder<BackupWorker>(app).setInputData(workDataOf("uri" to gone)).setRunAttemptCount(1).build()
+        val error = (retry.doWork() as ListenableWorker.Result.Failure).outputData.getString("error").orEmpty()
+        assertFalse(error, error.startsWith("Android stopped"))
     }
 
     @Test fun restoreFinishesWithoutAnyScreenWatching() = runBlocking {

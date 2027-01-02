@@ -17,8 +17,8 @@ Seven problems found in a review of `bb4f5da`, the cause of each, the chosen app
 - **Why not `android:configChanges` for item 1?** It would stop rotation from recreating the screen, but
   drafts would still be lost on language changes and when Android reclaims memory. It is used only on the two
   small pop-ups (share and voice recorder) that already relied on it.
-- **Item 6 limit.** Backups run as ordinary jobs, which Android stops after about 10 minutes. A very large backup may
-  only finish while the app is open. That is why the catch-up run exists.
+- **Item 6 limit.** Backups run as ordinary jobs. When the phone is busy Android may stop one after 10 minutes; a daily
+  one is then tried again when the app is opened, which is why the catch-up run exists.
 - **Item 3 and files.** Attachment files never change once saved, so postponing deletion is enough to give
   the backup a consistent set without copying media twice.
 

@@ -1,5 +1,6 @@
 package io.github.kkedia803.pockettodo.share
 
+import io.github.kkedia803.pockettodo.data.launchSave
 import android.content.Context
 import io.github.kkedia803.pockettodo.ui.theme.ThemeChoice
 import android.content.ContentResolver
@@ -150,7 +151,7 @@ class ShareActivity : ComponentActivity() {
         saving = true
         val text = ui.text.trim()
         val staged = ui.staged
-        lifecycleScope.launch {
+        lifecycleScope.launchSave {
             val where = when (ui.saveAs) {
                 SaveAs.IDEA -> { IdeaRepository.get(this@ShareActivity).add(text, staged); "Ideas" }
                 SaveAs.TASK -> {
@@ -181,7 +182,7 @@ class ShareActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        if (isFinishing && !saved) media.discard(ui.staged)
+        if (isFinishing && !saved && !saving) media.discard(ui.staged)
         super.onDestroy()
     }
 

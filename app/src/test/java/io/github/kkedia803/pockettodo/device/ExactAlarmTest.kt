@@ -1,5 +1,8 @@
 package io.github.kkedia803.pockettodo.device
 
+import io.github.kkedia803.pockettodo.R
+import org.xmlpull.v1.XmlPullParser
+import java.io.File
 import android.app.AlarmManager
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -46,10 +49,11 @@ class ExactAlarmTest {
 
     private val alarms get() = app.getSystemService(AlarmManager::class.java)
 
-    /** 0 for an exact alarm, anything else for one the system may delay. */
-    private fun reminderWindow(): Long = shadowOf(alarms).scheduledAlarms
-        .single { shadowOf(it.operation).savedIntent.component?.className?.endsWith("ReminderReceiver") == true }
-        .windowLengthMs
+    /** The pending reminder alarms. A window of 0 is exact; anything else the system may delay. */
+    private fun reminderAlarms() = shadowOf(alarms).scheduledAlarms
+        .filter { shadowOf(it.operation).savedIntent.component?.className?.endsWith("ReminderReceiver") == true }
+
+    private fun hasExactReminder() = reminderAlarms().any { it.windowLengthMs == 0L }
 
     private fun addTimedTask() = runBlocking {
         TaskRepository.get(app).add("Call the bank", LocalDate.now().plusDays(1), dueMinutes = 9 * 60)
@@ -65,7 +69,7 @@ class ExactAlarmTest {
     @Test fun allowingExactAlarmsReplansTheReminderAsExact() {
         ShadowAlarmManager.setCanScheduleExactAlarms(false)
         addTimedTask()
-        assertTrue(reminderWindow() != 0L)
+        assertFalse(hasExactReminder())
 
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         app.sendBroadcast(
@@ -75,8 +79,8 @@ class ExactAlarmTest {
         shadowOf(android.os.Looper.getMainLooper()).idle()
 
         val until = System.currentTimeMillis() + 5_000
-        while (reminderWindow() != 0L && System.currentTimeMillis() < until) Thread.sleep(20)
-        assertEquals(0L, reminderWindow())
+        while (!runCatching { hasExactReminder() }.getOrDefault(false) && System.currentTimeMillis() < until) Thread.sleep(20)
+        assertTrue(hasExactReminder())
     }
 
     @Test fun theHomeScreenOffersExactAlarmsUntilDismissed() {
@@ -111,6 +115,53 @@ class ExactAlarmTest {
             compose.onNodeWithText("Reminders may arrive late").assertExists()
             compose.onNodeWithText("Reminders").performClick()
             compose.onNodeWithText("Allow alarms and reminders").assertExists()
+        }
+    }
+
+    @Test fun aReminderIsStillPendingAfterExactAlarmsAreTakenAway() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        addTimedTask()
+        // What Android does on removal: it drops the exact alarms and tells nobody.
+        reminderAlarms().filter { it.windowLengthMs == 0L }.forEach { alarms.cancel(it.operation!!) }
+        assertTrue("nothing left to wake the app", reminderAlarms().isNotEmpty())
+    }
+
+    @Test fun theDismissedNoticeStaysOnThisPhone() {
+        ReminderScheduler.dismissLateHint(app)
+        val holder = File(app.applicationInfo.dataDir, "shared_prefs").listFiles()!!
+            .single { "late_hint_dismissed" in it.readText() }.name
+
+        assertTrue("cloud backup of $holder (Android 11 and older)", holder in excluded(R.xml.backup_rules, "full-backup-content"))
+        assertTrue("cloud backup of $holder", holder in excluded(R.xml.data_extraction_rules, "cloud-backup"))
+        assertTrue("phone-to-phone copy of $holder", holder in excluded(R.xml.data_extraction_rules, "device-transfer"))
+    }
+
+    /** Shared preference files that the [section] of a backup rules file leaves behind. */
+    private fun excluded(rules: Int, section: String): List<String> {
+        val xml = app.resources.getXml(rules)
+        val found = mutableListOf<String>()
+        var inside = false
+        while (xml.next() != XmlPullParser.END_DOCUMENT) {
+            if (xml.eventType == XmlPullParser.START_TAG) {
+                if (xml.name == section) inside = true
+                if (inside && xml.name == "exclude") found += xml.getAttributeValue(null, "path")
+            }
+            if (xml.eventType == XmlPullParser.END_TAG && xml.name == section) inside = false
+        }
+        return found
+    }
+
+    @Test fun turningRemindersOffTakesTheNoticeOffTheHomeScreen() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        addTimedTask()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("Reminders may arrive late.").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithContentDescription("Settings").performClick()
+            compose.onNodeWithText("Reminders").performClick()
+            compose.onNodeWithText("Task reminders").performClick()
+            compose.onNodeWithContentDescription("Back").performClick()
+            compose.onNodeWithContentDescription("Back").performClick()
+            compose.onNodeWithText("Reminders may arrive late.").assertDoesNotExist()
         }
     }
 }

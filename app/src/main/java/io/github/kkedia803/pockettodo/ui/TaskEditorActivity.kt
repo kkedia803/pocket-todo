@@ -1,5 +1,6 @@
 package io.github.kkedia803.pockettodo.ui
 
+import io.github.kkedia803.pockettodo.data.launchSave
 import android.content.Context
 import io.github.kkedia803.pockettodo.ui.theme.ThemeChoice
 import androidx.compose.material3.LocalTextStyle
@@ -185,8 +186,10 @@ private fun QuickAddSheet(defaultSomeday: Boolean, close: () -> Unit) {
     // Closing without saving throws away copies made for this sheet. Rotation also disposes the
     // sheet, but the activity isn't finishing then and the copies are still wanted.
     val stagedNow by rememberUpdatedState(staged)
+    // Set while a save is running: its files belong to the save, and a second tap is ignored.
+    var saving by remember { mutableStateOf(false) }
     DisposableEffect(Unit) {
-        onDispose { if ((context as? Activity)?.isFinishing != false) media.discard(stagedNow) }
+        onDispose { if (!saving && (context as? Activity)?.isFinishing != false) media.discard(stagedNow) }
     }
 
     // Saveable: the draft survives rotation, theme changes and the app being reclaimed.
@@ -230,20 +233,19 @@ private fun QuickAddSheet(defaultSomeday: Boolean, close: () -> Unit) {
         priorityOverride = null; timeOverride = null; timeCleared = false; reminder = defaultReminder; recurrenceOverride = null
     }
 
-    // Set while a save is running, so a second tap doesn't add the task again.
-    var saving by remember { mutableStateOf(false) }
-
     fun save(keepOpen: Boolean) {
         if (saving || text.isBlank()) return
         saving = true
         val title = parsed.title
         val d = effDate; val p = effPriority; val t = effTime; val r = reminder; val rec = effRecurrence; val n = notes
         val files = staged
-        scope.launch {
+        // Handed over now, so a screen rebuilt during the save doesn't still hold them.
+        staged = emptyList()
+        if (keepOpen) { reset(); addedCount++; focus.requestFocus() }
+        scope.launchSave {
             val id = repo.add(title, d, p, rec, n, dueMinutes = t, reminderMinutes = r)
             media.attach(files, OwnerType.TASK, id)
-            staged = emptyList()
-            if (keepOpen) { reset(); addedCount++; focus.requestFocus(); saving = false } else close()
+            if (keepOpen) saving = false else close()
         }
     }
 
@@ -403,7 +405,7 @@ private fun TaskSheet(taskId: Long, close: () -> Unit) {
     fun act(block: suspend () -> Unit) {
         if (busy) return
         busy = true
-        scope.launch { block(); close() }
+        scope.launchSave { block(); close() }
     }
     suspend fun saveEdits() {
         val newTitle = title.ifBlank { t.title }

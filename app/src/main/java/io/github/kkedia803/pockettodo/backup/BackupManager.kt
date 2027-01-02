@@ -57,6 +57,14 @@ object BackupSettings {
     /** The automatic backup being written now; still set on the next run only if the app was killed. */
     internal fun unfinished(c: Context): Uri? = p(c).getString("unfinished", null)?.let(Uri::parse)
     internal fun setUnfinished(c: Context, uri: Uri?) = p(c).edit().putString("unfinished", uri?.toString()).commit()
+
+    /** Notes that Android stopped the backup the user asked for into [uri], so its next attempt can say so. */
+    internal fun setStopped(c: Context, uri: Uri) = p(c).edit().putString("stopped", uri.toString()).commit()
+    internal fun takeStopped(c: Context, uri: Uri): Boolean {
+        if (p(c).getString("stopped", null) != uri.toString()) return false
+        p(c).edit().remove("stopped").apply()
+        return true
+    }
 }
 
 /**

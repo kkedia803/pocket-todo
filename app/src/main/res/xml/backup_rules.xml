@@ -5,4 +5,5 @@
     <include domain="database" path="." />
     <include domain="sharedpref" path="." />
     <exclude domain="sharedpref" path="backup_settings.xml" />
+    <exclude domain="sharedpref" path="device_state.xml" />
 </full-backup-content>

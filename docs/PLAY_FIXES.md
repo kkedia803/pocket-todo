@@ -18,9 +18,20 @@ Covers the five release changes and three high-priority bugs in [PLAY_STORE_REVI
 - **Old automatic backups** (`todo-backup-…`) are left alone, since they can't be told apart from manual ones.
 - **The notice can be dismissed**, because some people will choose late reminders over granting access. Settings
   still shows it.
-- **Large backups** lose the extension past Android's job limit (about 10 minutes). Normal sizes finish well
-  inside it.
+- **Large backups** are ordinary jobs. When the phone is busy Android may stop one after 10 minutes; otherwise it
+  may run longer. A stopped backup is not started again, and the message suggests a folder on the phone.
 - **Not included:** the two medium bugs in the review, and a version change.
+
+## Found in review of these changes, and fixed
+
+| Problem | Fix |
+|---|---|
+| The dismissed alarm notice was copied to a new phone by Android's backup | Kept in a file both backup rule files leave out |
+| Removing the alarm permission dropped the pending reminder | An inexact spare alarm stays behind the exact one |
+| The privacy policy didn't mention the undo copies kept after a restore | Added |
+| The home notice ignored the reminder switch until something else changed | It now follows the setting |
+| A failed retry could blame Android when something else was wrong | A stop is recorded, and only that says so |
+| Closing a sheet during a save could lose the entry or its attachment | A started save always finishes |
 
 ## Still needs a real phone
 

@@ -22,7 +22,8 @@ import java.util.concurrent.TimeUnit
 /**
  * Writes a backup: the daily one into the chosen folder, or (with [KEY_URI]) the one the user
  * just asked for. Running here rather than in a screen means rotating or leaving doesn't stop it.
- * It is an ordinary job, so Android stops it after about 10 minutes; a daily one is retried when the app is opened.
+ * It is an ordinary job: when the phone is busy, Android may stop it after 10 minutes. A daily one is tried
+ * again when the app is opened.
  */
 class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
@@ -37,15 +38,17 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 else -> Result.failure()
             }
         }
-        val result = try {
+        // Starting over would only be stopped again, and the unfinished file is already gone.
+        val result = if (BackupSettings.takeStopped(applicationContext, target)) {
+            Result.failure(workDataOf(KEY_ERROR to STOPPED))
+        } else try {
             val m = manager.backupTo(target)
             Result.success(workDataOf(KEY_TASKS to m.tasks, KEY_IDEAS to m.ideas, KEY_FILES to m.files))
         } catch (e: CancellationException) {
-            throw e // stopped, not finished: keep the access so it can run again
+            BackupSettings.setStopped(applicationContext, target)
+            throw e // stopped, not finished: keep the access for the next attempt
         } catch (e: Exception) {
-            // A second attempt means Android stopped the first one, which removed the unfinished file.
-            val why = if (runAttemptCount > 0) STOPPED else BackupManager.failureMessage(e)
-            Result.failure(workDataOf(KEY_ERROR to why))
+            Result.failure(workDataOf(KEY_ERROR to BackupManager.failureMessage(e)))
         }
         // Android limits how many of these an app may hold.
         runCatching { applicationContext.contentResolver.releasePersistableUriPermission(target, ACCESS) }
@@ -67,7 +70,8 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         private const val KEY_IDEAS = "ideas"
         private const val KEY_FILES = "files"
         private const val KEY_ERROR = "error"
-        private const val STOPPED = "Android stopped the backup before it finished. Please try again."
+        private const val STOPPED =
+            "Android stopped the backup before it finished. Try again. If it happens again, save it to a folder on this phone."
 
         fun schedule(context: Context, on: Boolean) {
             val wm = WorkManager.getInstance(context)

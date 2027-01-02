@@ -35,8 +35,12 @@ Photos, videos and files you attach are copied there. Nothing is sent to the dev
 
 ## Keeping and deleting
 
-Your data stays until you delete it in the app or uninstall the app. Backup files you saved elsewhere, and
-copies held by Android's backup, are deleted from those places separately.
+Your data stays until you delete it in the app or uninstall the app, with one exception. Each time you restore a
+backup, the app first keeps a copy of what it is replacing, so that you can undo the restore. It keeps up to three
+of these copies in its private storage, and deleting tasks or ideas does not remove them from these copies. They
+are removed when you uninstall the app or clear its storage in Android's settings.
+
+Backup files you saved elsewhere, and copies held by Android's backup, are deleted from those places separately.
 
 ## Children
 

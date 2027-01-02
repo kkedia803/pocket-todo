@@ -1,5 +1,6 @@
 package io.github.kkedia803.pockettodo.ui
 
+import io.github.kkedia803.pockettodo.data.launchSave
 import androidx.compose.ui.platform.LocalWindowInfo
 import io.github.kkedia803.pockettodo.notify.ReminderScheduler
 import io.github.kkedia803.pockettodo.notify.NotifySettings
@@ -94,9 +95,9 @@ private fun HomeScreen() {
     val taskMediaCounts = remember(allMedia) { allMedia.filter { it.ownerType == OwnerType.TASK }.groupingBy { it.ownerId }.eachCount() }
     val ideaActions = remember {
         IdeaActions(
-            addText = { t -> scope.launch { ideaRepo.addText(t) } },
-            add = { t, staged -> scope.launch { ideaRepo.add(t, staged) } },
-            attach = { id, s -> scope.launch { media.attach(listOf(s), OwnerType.IDEA, id) } },
+            addText = { t -> scope.launchSave { ideaRepo.addText(t) } },
+            add = { t, staged -> scope.launchSave { ideaRepo.add(t, staged) } },
+            attach = { id, s -> scope.launchSave { media.attach(listOf(s), OwnerType.IDEA, id) } },
             removeAttachment = { a -> scope.launch { media.delete(a) } },
             mediaItem = { a -> media.item(a) },
             discard = { media.discard(it) },
@@ -123,7 +124,8 @@ private fun HomeScreen() {
     val focused = LocalWindowInfo.current.isWindowFocused
     val notificationsOff = remember(focused) { !Notifier.canPost(context) }
     val exact = remember(focused) { ReminderScheduler.canExact(context) }
-    val remindersMayBeLate = !exact && !lateHintDismissed && NotifySettings.load(context).remindersEnabled &&
+    val notify by remember { NotifySettings.changes(context) }.collectAsState(initial = NotifySettings.load(context))
+    val remindersMayBeLate = !exact && !lateHintDismissed && notify.remindersEnabled &&
         all.any { it.status == TaskStatus.ACTIVE && it.dueMinutes != null }
     var simple by remember { mutableStateOf(AppSettings.simpleList(context)) }
     CalmHome(
