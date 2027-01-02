@@ -1,26 +1,19 @@
 package io.github.kkedia803.pockettodo.backup
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
 import android.net.Uri
-import android.os.Build
-import androidx.core.app.NotificationCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
-import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import io.github.kkedia803.pockettodo.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
@@ -29,6 +22,8 @@ import java.util.concurrent.TimeUnit
 /**
  * Writes a backup: the daily one into the chosen folder, or (with [KEY_URI]) the one the user
  * just asked for. Running here rather than in a screen means rotating or leaving doesn't stop it.
+ * It is an ordinary job: when the phone is busy, Android may stop it after 10 minutes. A daily one is tried
+ * again when the app is opened.
  */
 class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
@@ -36,7 +31,6 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val manager = BackupManager.get(applicationContext)
         val target = inputData.getString(KEY_URI)?.let(Uri::parse)
         if (target == null && inputData.getBoolean(KEY_PERIODIC, false) && backedUpRecently()) return Result.success()
-        goForeground()
         if (target == null) {
             return when {
                 manager.autoBackup() -> Result.success()
@@ -44,11 +38,15 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 else -> Result.failure()
             }
         }
-        val result = try {
+        // Starting over would only be stopped again, and the unfinished file is already gone.
+        val result = if (BackupSettings.takeStopped(applicationContext, target)) {
+            Result.failure(workDataOf(KEY_ERROR to STOPPED))
+        } else try {
             val m = manager.backupTo(target)
             Result.success(workDataOf(KEY_TASKS to m.tasks, KEY_IDEAS to m.ideas, KEY_FILES to m.files))
         } catch (e: CancellationException) {
-            throw e // stopped, not finished: keep the access so it can run again
+            BackupSettings.setStopped(applicationContext, target)
+            throw e // stopped, not finished: keep the access for the next attempt
         } catch (e: Exception) {
             Result.failure(workDataOf(KEY_ERROR to BackupManager.failureMessage(e)))
         }
@@ -60,41 +58,10 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     private fun backedUpRecently() =
         System.currentTimeMillis() - BackupSettings.lastAuto(applicationContext) < TimeUnit.HOURS.toMillis(12)
 
-    /**
-     * Removes the usual 10 minute limit. Android 12+ may refuse when the app is not on screen;
-     * the backup then runs as an ordinary job.
-     */
-    private suspend fun goForeground() {
-        try {
-            setForeground(foregroundInfo())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-        }
-    }
-
-    private fun foregroundInfo(): ForegroundInfo {
-        applicationContext.getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel(CHANNEL, "Backups", NotificationManager.IMPORTANCE_LOW))
-        val notification = NotificationCompat.Builder(applicationContext, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_todo)
-            .setContentTitle("Backing up Pocket Todo")
-            .setOngoing(true)
-            .setProgress(0, 0, true)
-            .build()
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            ForegroundInfo(NOTIFICATION_ID, notification)
-        }
-    }
-
     companion object {
         private const val DAILY = "auto-backup"
         private const val ON_DEMAND = "auto-backup-now"
         private const val MANUAL = "manual-backup"
-        private const val CHANNEL = "backup"
-        private const val NOTIFICATION_ID = 3
         private const val MAX_RETRIES = 3
         private const val ACCESS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         private const val KEY_URI = "uri"
@@ -103,6 +70,8 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         private const val KEY_IDEAS = "ideas"
         private const val KEY_FILES = "files"
         private const val KEY_ERROR = "error"
+        private const val STOPPED =
+            "Android stopped the backup before it finished. Try again. If it happens again, save it to a folder on this phone."
 
         fun schedule(context: Context, on: Boolean) {
             val wm = WorkManager.getInstance(context)

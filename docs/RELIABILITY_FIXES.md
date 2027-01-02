@@ -9,7 +9,7 @@ Seven problems found in a review of `bb4f5da`, the cause of each, the chosen app
 | 3 | Ticking a task waits while a backup is written | The whole ZIP is written inside a database transaction | Read rows in a short transaction, write the ZIP outside it, and postpone file deletions while a backup is reading them | Robolectric: write to the database during a backup; delete an attachment during a backup |
 | 4 | Rotating during "Back up now" can delete the finished backup | The work belongs to the screen, and cancellation is treated as failure | Manual backup runs in WorkManager; restore runs in an app-wide scope. The screen only watches | Robolectric with WorkManager's test support |
 | 5 | A repeating task can gain two next occurrences | Read, then write, with no transaction | Each change is one transaction. The widget sends "done" or "not done", not "toggle" | Robolectric: complete the same task concurrently |
-| 6 | A large automatic backup never finishes | Background jobs stop after about 10 minutes | Run as a `dataSync` foreground job when Android allows it, stop cleanly when it doesn't, remove the partial file, and catch up when the app is next opened | Unit and Robolectric tests; needs a real-phone check |
+| 6 | A large automatic backup never finishes | Background jobs stop after about 10 minutes | Stop cleanly, remove the partial file, and catch up when the app is next opened. (The foreground service first used here was removed for Google Play, see PLAY_FIXES.md) | Unit and Robolectric tests; needs a real-phone check |
 | 7 | The task circle says nothing to a screen reader | A plain clickable box | A checkbox with a label and state, plus a "Move to tomorrow" action for the swipe | Robolectric: assert the semantics |
 
 ## Choices worth knowing
@@ -17,10 +17,8 @@ Seven problems found in a review of `bb4f5da`, the cause of each, the chosen app
 - **Why not `android:configChanges` for item 1?** It would stop rotation from recreating the screen, but
   drafts would still be lost on language changes and when Android reclaims memory. It is used only on the two
   small pop-ups (share and voice recorder) that already relied on it.
-- **Item 6 limit.** Android 12 and later usually refuses to let a job that started in the background become a
-  foreground job. The [allowed cases](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start)
-  include the app being visible and the user having turned off battery optimisation. So a very large backup
-  may only finish the next time the app is opened. That is why the catch-up run exists.
+- **Item 6 limit.** Backups run as ordinary jobs. When the phone is busy Android may stop one after 10 minutes; a daily
+  one is then tried again when the app is opened, which is why the catch-up run exists.
 - **Item 3 and files.** Attachment files never change once saved, so postponing deletion is enough to give
   the backup a consistent set without copying media twice.
 

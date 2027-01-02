@@ -57,6 +57,14 @@ object BackupSettings {
     /** The automatic backup being written now; still set on the next run only if the app was killed. */
     internal fun unfinished(c: Context): Uri? = p(c).getString("unfinished", null)?.let(Uri::parse)
     internal fun setUnfinished(c: Context, uri: Uri?) = p(c).edit().putString("unfinished", uri?.toString()).commit()
+
+    /** Notes that Android stopped the backup the user asked for into [uri], so its next attempt can say so. */
+    internal fun setStopped(c: Context, uri: Uri) = p(c).edit().putString("stopped", uri.toString()).commit()
+    internal fun takeStopped(c: Context, uri: Uri): Boolean {
+        if (p(c).getString("stopped", null) != uri.toString()) return false
+        p(c).edit().remove("stopped").apply()
+        return true
+    }
 }
 
 /**
@@ -347,10 +355,11 @@ class BackupManager private constructor(private val context: Context) {
         resolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
             while (c.moveToNext()) {
                 val name = c.getString(1) ?: continue
-                if (name.startsWith(AUTO_PREFIX) && name.endsWith(".zip")) ours += name to c.getString(0)
+                ours += name to c.getString(0)
             }
         }
-        ours.sortedByDescending { it.first }.drop(AUTO_KEEP).forEach { (_, id) ->
+        val old = expired(ours.map { it.first }).toSet()
+        ours.filter { it.first in old }.forEach { (_, id) ->
             runCatching { DocumentsContract.deleteDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, id)) }
         }
     }
@@ -362,12 +371,18 @@ class BackupManager private constructor(private val context: Context) {
 
         fun failureMessage(e: Exception): String =
             (e as? BackupException)?.message ?: "Something went wrong: ${e.message ?: e.javaClass.simpleName}"
-        private const val AUTO_PREFIX = "todo-backup-"
+        // Different names, so clean-up of automatic backups can never take one the user made.
+        private const val AUTO_PREFIX = "pocket-todo-auto-"
+        private const val MANUAL_PREFIX = "todo-backup-"
+
+        /** Of the file names in the backup folder, the automatic backups past the newest [AUTO_KEEP]. */
+        internal fun expired(names: List<String>): List<String> =
+            names.filter { it.startsWith(AUTO_PREFIX) && it.endsWith(".zip") }.sortedDescending().drop(AUTO_KEEP)
 
         private fun stamp(): String = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss-SSS"))
 
         /** Suggested name for "Back up now". */
-        fun suggestedName(): String = "$AUTO_PREFIX${stamp()}.zip"
+        fun suggestedName(): String = "$MANUAL_PREFIX${stamp()}.zip"
 
         @Volatile private var instance: BackupManager? = null
         fun get(context: Context): BackupManager = instance ?: synchronized(this) {

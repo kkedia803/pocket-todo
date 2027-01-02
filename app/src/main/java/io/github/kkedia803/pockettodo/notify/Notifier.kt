@@ -43,6 +43,7 @@ object Notifier {
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
+        nm.deleteNotificationChannel("backup") // used up to beta.3, while backups ran as a foreground service
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_REMINDERS, "Task reminders", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "When a task is due soon or still not done at its due time"

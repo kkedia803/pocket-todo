@@ -1,5 +1,6 @@
 package io.github.kkedia803.pockettodo.share
 
+import io.github.kkedia803.pockettodo.data.launchSave
 import android.content.Context
 import io.github.kkedia803.pockettodo.ui.theme.ThemeChoice
 import android.content.ContentResolver
@@ -90,6 +91,7 @@ class ShareActivity : ComponentActivity() {
     private val ui = ShareUiState()
     private val media by lazy { MediaRepository.get(this) }
     private var saved = false
+    private var saving = false
 
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(ThemeChoice.wrap(newBase))
 
@@ -145,9 +147,11 @@ class ShareActivity : ComponentActivity() {
     }
 
     private fun save() {
+        if (saving) return // a second tap would save it twice
+        saving = true
         val text = ui.text.trim()
         val staged = ui.staged
-        lifecycleScope.launch {
+        lifecycleScope.launchSave {
             val where = when (ui.saveAs) {
                 SaveAs.IDEA -> { IdeaRepository.get(this@ShareActivity).add(text, staged); "Ideas" }
                 SaveAs.TASK -> {
@@ -171,13 +175,14 @@ class ShareActivity : ComponentActivity() {
     }
 
     private fun cancel() {
+        if (saving) return // it is being saved; closing now would delete its files
         if (!saved) media.discard(ui.staged)
         ui.staged = emptyList()
         finish()
     }
 
     override fun onDestroy() {
-        if (isFinishing && !saved) media.discard(ui.staged)
+        if (isFinishing && !saved && !saving) media.discard(ui.staged)
         super.onDestroy()
     }
 

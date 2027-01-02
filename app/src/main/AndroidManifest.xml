@@ -1,20 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Voice ideas. Recording only happens while the recorder sheet is on screen. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- Exact reminder times. USE_EXACT_ALARM is granted automatically on Android 13+ for reminder apps. -->
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-    <uses-permission
-        android:name="android.permission.SCHEDULE_EXACT_ALARM"
-        android:maxSdkVersion="32" />
-
-    <!-- Keeps a large backup running past the usual background-job limit. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Reminders at the exact minute. The user allows this (new installs on Android 14+ start without it);
+         until then reminders use inexact alarms. USE_EXACT_ALARM is for alarm clock and calendar apps only. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <application
         android:allowBackup="true"
@@ -88,12 +81,6 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- WorkManager's own service, given the type Android 14 requires. -->
-        <service
-            android:name="androidx.work.impl.foreground.SystemForegroundService"
-            android:foregroundServiceType="dataSync"
-            tools:node="merge" />
-
         <receiver
             android:name=".widget.TodoWidgetReceiver"
             android:exported="false"
@@ -114,6 +101,7 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
 

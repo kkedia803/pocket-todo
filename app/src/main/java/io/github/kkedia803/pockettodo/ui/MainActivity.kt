@@ -1,5 +1,10 @@
 package io.github.kkedia803.pockettodo.ui
 
+import io.github.kkedia803.pockettodo.data.launchSave
+import androidx.compose.ui.platform.LocalWindowInfo
+import io.github.kkedia803.pockettodo.notify.ReminderScheduler
+import io.github.kkedia803.pockettodo.notify.NotifySettings
+import io.github.kkedia803.pockettodo.data.TaskStatus
 import io.github.kkedia803.pockettodo.ui.theme.ThemeChoice
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -90,9 +95,9 @@ private fun HomeScreen() {
     val taskMediaCounts = remember(allMedia) { allMedia.filter { it.ownerType == OwnerType.TASK }.groupingBy { it.ownerId }.eachCount() }
     val ideaActions = remember {
         IdeaActions(
-            addText = { t -> scope.launch { ideaRepo.addText(t) } },
-            add = { t, staged -> scope.launch { ideaRepo.add(t, staged) } },
-            attach = { id, s -> scope.launch { media.attach(listOf(s), OwnerType.IDEA, id) } },
+            addText = { t -> scope.launchSave { ideaRepo.addText(t) } },
+            add = { t, staged -> scope.launchSave { ideaRepo.add(t, staged) } },
+            attach = { id, s -> scope.launchSave { media.attach(listOf(s), OwnerType.IDEA, id) } },
             removeAttachment = { a -> scope.launch { media.delete(a) } },
             mediaItem = { a -> media.item(a) },
             discard = { media.discard(it) },
@@ -102,6 +107,7 @@ private fun HomeScreen() {
             audioFile = { idea -> ideaRepo.audioFile(idea) },
         )
     }
+    var lateHintDismissed by remember { mutableStateOf(ReminderScheduler.lateHintDismissed(context)) }
     val actions = remember {
         HomeActions(
             toggle = { id -> scope.launch { repo.toggleDone(id) } },
@@ -110,12 +116,21 @@ private fun HomeScreen() {
             add = { context.startActivity(Intent(context, TaskEditorActivity::class.java)) },
             clearCompleted = { scope.launch { repo.clearCompleted() } },
             openNotificationSettings = { openNotificationSettings(context) },
+            allowExactAlarms = { ReminderScheduler.requestExact(context) },
+            dismissLateHint = { ReminderScheduler.dismissLateHint(context); lateHintDismissed = true },
         )
     }
+    // Both permissions are changed in Android's settings, so look again when the window is back.
+    val focused = LocalWindowInfo.current.isWindowFocused
+    val notificationsOff = remember(focused) { !Notifier.canPost(context) }
+    val exact = remember(focused) { ReminderScheduler.canExact(context) }
+    val notify by remember { NotifySettings.changes(context) }.collectAsState(initial = NotifySettings.load(context))
+    val remindersMayBeLate = !exact && !lateHintDismissed && notify.remindersEnabled &&
+        all.any { it.status == TaskStatus.ACTIVE && it.dueMinutes != null }
     var simple by remember { mutableStateOf(AppSettings.simpleList(context)) }
     CalmHome(
-        all, notificationsOff = !Notifier.canPost(context), actions = actions, ideas = ideas, ideaActions = ideaActions,
-        ideaMedia = ideaMedia, taskMediaCounts = taskMediaCounts, simple = simple,
+        all, notificationsOff = notificationsOff, actions = actions, ideas = ideas, ideaActions = ideaActions,
+        ideaMedia = ideaMedia, taskMediaCounts = taskMediaCounts, simple = simple, remindersMayBeLate = remindersMayBeLate,
         calendar = { HistoryScreen() },
         settings = { back ->
             SettingsScreen(back, simple = simple, onSimple = { simple = it; AppSettings.setSimpleList(context, it) })

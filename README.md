@@ -41,7 +41,8 @@ use **Settings → Backup and restore → Restore from backup**, check your task
 
 Some phone makers (Xiaomi, OnePlus, Samsung, Oppo, Vivo, Huawei and others) stop background apps to save battery.
 
-1. Allow notifications.
+1. Allow notifications, and **Alarms and reminders** (the app asks once a task has a time, and
+   **Settings → Reminders** shows it until it's allowed).
 2. In Android's settings, open **Apps → Pocket Todo → Battery** and allow background activity (the wording
    varies: *Unrestricted*, *Don't optimise*, *Auto-launch*). **Settings → Help and feedback** in the app
    opens this page, and **Reminders arriving late?** shows the steps for your phone
@@ -126,15 +127,15 @@ analytics, accounts or online service. Two things can move a copy off your phone
 - **Your ZIP backups** go to the folder or provider you choose. They contain readable data and media, so keep
   them somewhere you trust.
 
-Opening or sharing an attachment with another app gives that app access to that item.
+Opening or sharing an attachment with another app gives that app access to that item. The full text is in the
+[privacy policy](PRIVACY.md).
 
 | Permission | Why |
 |---|---|
 | Notifications (asked) | Reminders, morning plan and evening check-in |
 | Microphone (asked, optional) | Voice ideas and audio attachments |
-| Exact alarms | Reminders at the right minute, and the midnight carry-over |
+| Alarms and reminders (you allow it) | Reminders at the exact minute. Without it they may be late |
 | Run at startup | Restore reminders after a restart |
-| Foreground service (data sync) | Finish a large backup, with a notification while it runs |
 
 No internet, storage, camera or location permission. Android's WorkManager library adds some standard
 background-work permissions, such as wake lock and network state.
@@ -207,6 +208,7 @@ Issues and pull requests are welcome. For anything large, open an issue first. P
 - [Release guide](docs/RELEASE.md): signing and publishing
 - [Approach](docs/APPROACH.md): behaviour rules, architecture and reasoning
 - [Reliability fixes](docs/RELIABILITY_FIXES.md): known limits and what still needs checking on real phones
+- [Google Play review](docs/PLAY_STORE_REVIEW.md) and [fix plan](docs/PLAY_FIXES.md)
 
 ---
 

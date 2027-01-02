@@ -1,5 +1,7 @@
 package io.github.kkedia803.pockettodo.ui
 
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import io.github.kkedia803.pockettodo.R
@@ -104,6 +106,8 @@ class HomeActions(
     val add: () -> Unit = {},
     val clearCompleted: () -> Unit = {},
     val openNotificationSettings: () -> Unit = {},
+    val allowExactAlarms: () -> Unit = {},
+    val dismissLateHint: () -> Unit = {},
 )
 
 private const val TODAY_TAB = 0
@@ -126,6 +130,7 @@ fun CalmHome(
     taskMediaCounts: Map<Long, Int> = emptyMap(),
     clock: Clock = Clock.systemDefaultZone(),
     simple: Boolean = false,
+    remindersMayBeLate: Boolean = false,
     calendar: @Composable () -> Unit = {},
     settings: @Composable (onBack: () -> Unit) -> Unit = {},
 ) {
@@ -243,6 +248,19 @@ fun CalmHome(
                                 ) {
                                     Text("Notifications are off, so reminders can't reach you.", Modifier.weight(1f), fontSize = 13.sp, color = Look.onWarning())
                                     TextButton(onClick = actions.openNotificationSettings) { Text("Turn on", fontWeight = FontWeight.Bold, color = Look.onWarning()) }
+                                }
+                            }
+                        }
+                        if (remindersMayBeLate && !notificationsOff) {
+                            item(key = "late") {
+                                Row(
+                                    Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                                        .background(Look.warning()).padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("Reminders may arrive late.", Modifier.weight(1f), fontSize = 13.sp, color = Look.onWarning())
+                                    TextButton(onClick = actions.allowExactAlarms) { Text("Allow on time", fontWeight = FontWeight.Bold, color = Look.onWarning()) }
+                                    IconButton(onClick = actions.dismissLateHint) { Icon(Icons.Filled.Close, "Dismiss", Modifier.size(18.dp), tint = Look.onWarning()) }
                                 }
                             }
                         }

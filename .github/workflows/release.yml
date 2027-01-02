@@ -38,7 +38,7 @@ jobs:
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0"'
       - name: Verify tests, screenshots, and lint
         run: ./gradlew --no-daemon --continue verifyPaparazziDebug lintDebug
-      - name: Sign the release APK
+      - name: Sign the release APK and app bundle
         env:
           KEYSTORE_BASE64: ${{ secrets.POCKET_TODO_KEYSTORE_BASE64 }}
           POCKET_TODO_STORE_PASSWORD: ${{ secrets.POCKET_TODO_STORE_PASSWORD }}
@@ -54,8 +54,8 @@ jobs:
           trap 'rm -f -- "$POCKET_TODO_KEYSTORE"' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$POCKET_TODO_KEYSTORE"
           unset KEYSTORE_BASE64
-          ./gradlew --no-daemon assembleRelease
-      - name: Verify signature, version, and APK alignment
+          ./gradlew --no-daemon assembleRelease bundleRelease
+      - name: Verify signatures, version, and APK alignment
         env:
           RELEASE_TAG: ${{ github.ref_name }}
           EXPECTED_CERT: ${{ vars.POCKET_TODO_CERT_SHA256 }}
@@ -74,6 +74,20 @@ jobs:
           mkdir -p dist
           cp -- "$apk" "dist/pocket-todo-$RELEASE_TAG.apk"
           (cd dist && sha256sum -- "pocket-todo-$RELEASE_TAG.apk" > SHA256SUMS)
+          # The app bundle is what Google Play takes. It must be signed with the same key.
+          aab=app/build/outputs/bundle/release/app-release.aab
+          bundle_cert="$(keytool -printcert -jarfile "$aab" | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          [[ "$bundle_cert" == "$expected" ]] || { echo 'Unexpected app bundle signing certificate'; exit 1; }
+          jarsigner -verify "$aab" > /dev/null
+          mkdir -p play
+          cp -- "$aab" "play/pocket-todo-$RELEASE_TAG.aab"
+      - name: Keep the app bundle for Google Play
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: pocket-todo-${{ github.ref_name }}-play-bundle
+          path: play/*.aab
+          if-no-files-found: error
+          retention-days: 90
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}

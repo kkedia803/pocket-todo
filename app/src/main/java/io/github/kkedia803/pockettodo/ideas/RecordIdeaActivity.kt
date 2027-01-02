@@ -1,5 +1,6 @@
 package io.github.kkedia803.pockettodo.ideas
 
+import io.github.kkedia803.pockettodo.data.launchSave
 import android.content.Context
 import io.github.kkedia803.pockettodo.ui.theme.ThemeChoice
 import android.Manifest
@@ -164,8 +165,9 @@ class RecordIdeaActivity : ComponentActivity() {
         val duration = recorder.stop()
         if (duration == null || file == null) { ui.phase = RecPhase.TOO_SHORT; return }
         window.decorView.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+        val save = lifecycleScope.launchSave { repo.addVoice(file, duration) }
         lifecycleScope.launch {
-            repo.addVoice(file, duration)
+            save.join()
             ui.savedLabel = "Voice idea saved · ${IdeaLists.duration(duration)}"
             ui.phase = RecPhase.SAVED
             delay(750)
@@ -173,10 +175,14 @@ class RecordIdeaActivity : ComponentActivity() {
         }
     }
 
+    private var savingText = false
+
     private fun saveText(text: String) {
-        if (text.isBlank()) return
+        if (savingText || text.isBlank()) return
+        savingText = true
+        val save = lifecycleScope.launchSave { repo.addText(text) }
         lifecycleScope.launch {
-            repo.addText(text)
+            save.join()
             ui.savedLabel = "Idea saved"
             ui.phase = RecPhase.SAVED
             delay(600)
